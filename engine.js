@@ -463,3 +463,28 @@
   };
   FP.plateName = items => (items || []).filter(([, q]) => q > 0).map(([id, q]) => { const f = FP.foodById(id); return f ? (q !== 1 ? q + ' × ' : '') + f[2] : ''; }).filter(Boolean).join(', ');
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* Day nutrition totals and daily requirements */
+(function (G) {
+  const FP = G.FP;
+  // Estimate macros for a planned dish from its calories and type (exact values come from the meal builder)
+  FP.estNut = (item, mult) => {
+    const k = item.kcal * mult, hp = item.tags.includes('hp');
+    const pr = (hp ? 0.24 : 0.13) * k / 4, fat = 0.27 * k / 9, carb = (k - pr * 4 - fat * 9) / 4;
+    return { kcal: Math.round(k), p: Math.round(pr), c: Math.round(carb), f: Math.round(fat), fib: Math.round(k / 1000 * (item.slot === 's' ? 14 : 12)) };
+  };
+  // Daily micronutrient needs: ICMR-NIN 2020 for South Asia, US NIH elsewhere; WHO limits for sodium and sugar
+  FP.dailyNeeds = p => {
+    const f = p.sex === 'f', sa = FP.cuisineOf(p.country) === 'SA';
+    return [
+      ['Iron', sa ? (f ? 29 : 19) : (f && p.age <= 50 ? 18 : 8), 'mg', 'Dal, rajma, chana, leafy greens (methi, palak), bajra and nachni, eggs, chicken, fish; add lemon or amla for vitamin C'],
+      ['Calcium', p.age > 50 ? 1200 : 1000, 'mg', 'Milk, curd, paneer, nachni (ragi), til (sesame), leafy greens, small fish'],
+      ['Vitamin D', 600, 'IU', '15–20 min of midday sun; eggs, fish, fortified milk. Many Indians are low; check with a test'],
+      ['Vitamin B12', sa ? 2.5 : 2.4, 'µg', 'Milk, curd, eggs, fish, chicken. Vegetarians and vegans often need a supplement'],
+      ['Zinc', sa ? (f ? 13.2 : 17) : (f ? 8 : 11), 'mg', 'Pumpkin seeds, chana, cashews, dal, eggs, chicken'],
+      ['Potassium', 3500, 'mg', 'Banana, coconut water, potatoes, dal, leafy greens (ask your doctor if you have kidney disease)'],
+      ['Sodium (limit)', 2000, 'mg', 'Under about 5 g salt a day in total; go easy on pickle, papad and namkeen'],
+      ['Added sugar (limit)', 25, 'g', 'About 6 teaspoons a day at most, including sugar in tea']
+    ];
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -402,7 +402,7 @@ document.addEventListener('change', e => {
     if (h && el) el.textContent = `A healthy weight for your height is about ${wFmt(FP.healthyRange(h)[0])} to ${wFmt(FP.healthyRange(h)[1])}.`;
   }
   // tracker
-  if (t.dataset.meal) { const l = logOf(editDate); l.meals = l.meals || {}; l.meals[t.dataset.meal] = t.checked; save(); t.closest('.check').classList.toggle('done', t.checked); }
+  if (t.dataset.meal) { const l = logOf(editDate); l.meals = l.meals || {}; l.meals[t.dataset.meal] = t.checked; save(); const y = window.scrollY; render(); window.scrollTo(0, y); }
   if (t.id === 'woDone') { logOf(editDate).wo = t.checked; save(); render(); }
   if (t.id === 'xDone') { logOf(t.closest('#app') && location.hash === '#workout' ? keyOf() : editDate).extra = t.checked; save(); render(); }
   if (t.id === 'editDate') { editDate = t.value || keyOf(); render(); }
@@ -544,7 +544,7 @@ function eaten(p, c, k) {
   const plan = Object.entries(l.meals || {}).filter(([, v]) => v).reduce((a, [s]) => a + (sk[s] || 0), 0);
   const extra = (l.food || []).reduce((a, f) => a + (+f.kcal || 0), 0);
   const sum = k => Math.round((l.food || []).reduce((a, f) => a + (+f[k] || 0), 0));
-  const sk2 = Object.fromEntries(plannedMeals(p, c, dayIdx(parseKey(k))).filter(m => m.nut && (l.meals || {})[m.slot]).map(m => [m.slot, m.nut]));
+  const sk2 = Object.fromEntries(plannedMeals(p, c, dayIdx(parseKey(k))).filter(m => (l.meals || {})[m.slot]).map(m => [m.slot, m.nut || FP.estNut(m.item, m.mult)]));
   const fromPlan = k2 => Object.values(sk2).reduce((a, n) => a + n[k2], 0);
   return { plan, extra, total: plan + extra, prot: sum('p') + Math.round(fromPlan('p')), carbs: sum('c') + Math.round(fromPlan('c')), fat: sum('f') + Math.round(fromPlan('f')), fib: sum('fib') + Math.round(fromPlan('fib')) };
 }
@@ -555,6 +555,29 @@ function healthScore(p, c, k) {
   const sl = l.sleep >= 7 && l.sleep <= 9.5 ? 1 : l.sleep >= 6 ? 0.6 : l.sleep ? 0.3 : 0;
   const move = c.extraMin ? ((l.wo ? 1 : 0) + (l.extra ? 1 : 0)) / 2 : (l.wo ? 1 : 0);
   return Math.round(25 * meals + 20 * Math.min(1, (l.water || 0) / glasses) + 20 * Math.min(1, (l.steps || 0) / c.steps) + 15 * sl + 20 * move);
+}
+function dayNut(p, c, day) {
+  const t = { kcal: 0, p: 0, c: 0, f: 0, fib: 0 }; let est = false;
+  plannedMeals(p, c, day).forEach(m => { const n = m.custom ? m.nut : (est = true, FP.estNut(m.item, m.mult)); Object.keys(t).forEach(k => { t[k] += n[k]; }); });
+  Object.keys(t).forEach(k => { t[k] = Math.round(t[k]); });
+  return { t, est };
+}
+function needsHTML(p, c, t, title, note) {
+  const rows = [['Calories', t.kcal, c.kcal, 'kcal'], ['Protein', t.p, c.protein, 'g'], ['Carbs', t.c, c.carbs, 'g'], ['Fat', t.f, c.fat, 'g'], ['Fibre', t.fib, c.fibre, 'g']];
+  const st = (v, g, lb) => {
+    const r = v / g;
+    if (lb === 'Protein' || lb === 'Fibre') return r >= 0.9 ? ['ok', 'On target'] : ['low', `${Math.round(g - v)} ${lb === 'Fibre' ? 'g' : 'g'} short`];
+    return r > 1.1 ? ['high', `${Math.round(v - g)} over`] : r < 0.85 ? ['low', `${Math.round(g - v)} under`] : ['ok', 'On target'];
+  };
+  return `<div class="card"><div class="row between"><h2>${title}</h2>${note ? `<span class="mute" style="font-size:13px">${note}</span>` : ''}</div>
+    <div class="needs">${rows.map(([lb, v, g, u]) => { if (c.ed && lb === 'Calories') return ''; const s = st(v, g, lb); const w = Math.min(100, v / g * 100); return `<div class="nrow"><div class="row between"><b>${lb}</b><span><b>${n0(v)}</b> / ${n0(g)} ${u} <span class="tag ${s[0] === 'ok' ? '' : s[0] === 'high' ? 'acc' : 'blue'}">${s[1]}</span></span></div><div class="track"><i style="width:${w.toFixed(0)}%;background:${s[0] === 'high' ? '#e2553b' : s[0] === 'ok' ? '#20b26b' : '#f2a516'}"></i></div></div>`; }).join('')}</div></div>`;
+}
+function microHTML(p, c) {
+  const N = FP.dailyNeeds(p);
+  return `<div class="card"><h2>Your daily requirements</h2><p class="mute">What your body needs every day, and where to get it${FP.cuisineOf(p.country) === 'SA' ? ' (ICMR-NIN 2020 values; WHO limits for salt and sugar)' : ' (US NIH values; WHO limits for salt and sugar)'}.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Nutrient</th><th class="n">Daily need</th><th>Best sources</th></tr></thead><tbody>
+    ${[['Calories', c.ed ? 'Regular meals' : n0(c.kcal) + ' kcal', 'Your meal plan'], ['Protein', c.protein + ' g', 'Dal, paneer, curd, eggs, chicken, fish, soya, sprouts; some at every meal'], ['Carbohydrate', c.carbs + ' g', 'Bhakri, roti, rice, millets, fruit; prefer whole grains'], ['Fat', c.fat + ' g', 'Cooking oil, ghee, nuts, seeds; about 3–4 tsp oil a day'], ['Fibre', c.fibre + ' g', 'Jowar, bajra, nachni, dal, vegetables, salad, fruit'], ['Water', c.water ? c.water.toFixed(1) + ' L' : 'As advised by your doctor', 'Water, taak, nimbu pani, coconut water']].concat(N.map(([n, v, u, s]) => [n, (n.includes('limit') ? 'under ' : '') + v + ' ' + u, s])).map(([n, v, s]) => `<tr><td><b>${n}</b></td><td class="n">${v}</td><td>${esc(s)}</td></tr>`).join('')}
+    </tbody></table></div></div>`;
 }
 const nutLine = (n, c) => `${c.ed ? '' : n.kcal + ' kcal · '}${n.p} g protein · ${n.c} g carbs · ${n.f} g fat · ${n.fib} g fibre`;
 function mealsHTML(p, c, day, k) {
@@ -591,7 +614,8 @@ function foodHTML(p, c, k) {
   return `<div class="card"><div class="row between"><h2>Calories eaten</h2><span class="tag ${e.total > c.kcal * 1.1 ? 'acc' : ''}">${n0(e.total)} / ${n0(c.kcal)} kcal</span></div>
     <div class="track" style="margin:6px 0 4px"><i style="width:${Math.min(100, e.total / c.kcal * 100).toFixed(0)}%;background:${e.total > c.kcal * 1.1 ? '#e2553b' : COL.kcal}"></i></div>
     <p class="mute">${e.plan ? n0(e.plan) + ' kcal from planned meals you ticked' : 'Tick planned meals as you eat them'}${e.extra ? ` · ${n0(e.extra)} kcal from food you added` : ''}</p>
-    ${e.prot || e.carbs ? `<div class="nut sm">${[['Protein', e.prot, c.protein], ['Carbs', e.carbs, c.carbs], ['Fat', e.fat, c.fat], ['Fibre', e.fib, c.fibre]].map(([lb, v, tg]) => `<div><b>${v}</b><small>/ ${tg} g</small><span>${lb}</span></div>`).join('')}</div><p class="mute" style="font-size:12px">Counted from plates you built, meal photos and your own plates in the plan.</p>` : ''}
+    <div class="nut sm">${[['Protein', e.prot, c.protein], ['Carbs', e.carbs, c.carbs], ['Fat', e.fat, c.fat], ['Fibre', e.fib, c.fibre]].map(([lb, v, tg]) => `<div><b>${v}</b><small>of ${tg} g</small><span>${lb}</span><i class="mini"><i style="width:${Math.min(100, v / tg * 100).toFixed(0)}%"></i></i></div>`).join('')}</div>
+    <p class="mute" style="font-size:12px">Counted from plates you built, meal photos and planned meals you ticked.</p>
     ${FD.err ? `<p class="err" role="alert">${esc(FD.err)}</p>` : ''}${body}
     ${list.length ? `<ul class="list" style="margin-top:8px">${list.map(f => `<li><span style="flex:1">${esc(f.n)}${f.src === 'photo' ? ' <span class="tag blue">photo</span>' : f.src === 'plate' ? ' <span class="tag">plate</span>' : ''}${f.src === 'plate' && f.c != null ? `<br><small class="mute">${f.p} g protein · ${f.c} g carbs · ${f.f} g fat · ${f.fib} g fibre</small>` : ''}</span><span>${n0(f.kcal)} kcal${f.p ? ' · ' + f.p + ' g' : ''}</span><button class="btn sm ghost" data-act="foodDel" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.n)}">✕</button></li>`).join('')}</ul>` : ''}
   </div>`;
@@ -732,7 +756,7 @@ function ayurHTML(p) {
 }
 function vDiet() {
   const p = S.profile, c = plan(), meals = plannedMeals(p, c, dietDay);
-  const total = meals.reduce((a, m) => a + m.kcal, 0);
+  const total = dayNut(p, c, dietDay).t.kcal;
   const cu = FP.cuisineOf(p.country), bud = { low: 1, mid: 2, high: 3 }[p.foodBudget];
   const staples = [1, 2, 3].filter(i => i <= bud).map(i => FP.STAPLES[cu][i]).join(', ');
   const rules = [
@@ -761,6 +785,10 @@ function vDiet() {
       <p class="mute">Portions are sized to your target. A “serving” is a normal home portion: 1 katori (150 ml bowl) of dal or sabzi, 1 medium roti, 1 cup cooked rice.</p>
     </div>
     <div class="card"><h2>Your dietitian’s rules</h2><ul class="list">${rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>
+  </div>
+  <div class="g2" style="margin-top:18px;align-items:start">
+    ${(() => { const dn = dayNut(p, c, dietDay); return needsHTML(p, c, dn.t, `${FP.WEEKDAYS[dietDay]} total vs your needs`, dn.est ? 'Planned dishes estimated; your own plates exact' : 'From your plates'); })()}
+    ${microHTML(p, c)}
   </div>
   ${tips.length || nowList.length ? `<h2 style="margin-top:26px">What you eat now → easy swaps</h2><div class="g2">
     <div class="card"><h3>Your usual day</h3>${nowList.length ? `<ul class="list">${nowList.map(([k, t]) => `<li><span class="tag" style="min-width:76px;text-align:center">${t}</span><span>${esc(cm[k])}</span></li>`).join('')}</ul>` : '<p class="mute">Add your usual meals in Profile to get personal swaps.</p>'}</div>
