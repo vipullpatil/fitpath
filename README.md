@@ -6,7 +6,10 @@ A personal diet, workout and progress coach. Users sign in, fill in their body, 
 - a weekly workout plan (weights, running, cycling, calisthenics, bodyweight, or a guided plan for complete beginners), with safe swaps for health conditions
 - a daily tracker (weight, water, steps, sleep, meals, workouts) with a trend chart and weekly advice
 - medical report upload: Claude reads the lab values, the user confirms them, and FitPath flags results and suggests conditions
+- meal photos: Claude estimates calories and protein, the user confirms, and it adds to the day's log
 - an AI coach that knows the user's plan
+- skin & hair guidance, Ayurvedic (dosha) guidance, and swaps based on what the user eats now
+- animated exercise demonstrations (original SVG illustrations in `figures.js`)
 
 ## How it's built
 
@@ -14,9 +17,9 @@ No framework and no build step.
 
 | Part | What | Where |
 |---|---|---|
-| Website | Plain HTML/CSS/JS | `index.html`, `app.js` (UI), `engine.js` (plan maths), `data.js` (foods, conditions, exercises, lab tests) |
+| Website | Plain HTML/CSS/JS | `index.html`, `app.js` (UI), `engine.js` (plan maths), `data.js` (foods, conditions, exercises, lab tests, Ayurveda, skin & hair), `figures.js` (exercise animations) |
 | Sign-in + database | Supabase (email link, optional Google) | `cloud.js` (browser), `supabase/schema.sql` |
-| Server functions | Vercel Node functions | `api/coach.js`, `api/read-report.js`, `api/delete-account.js`, `api/config.js` |
+| Server functions | Vercel Node functions | `api/coach.js`, `api/read-report.js`, `api/food-photo.js`, `api/delete-account.js`, `api/config.js` |
 | AI | Anthropic Claude API, called only from the server | `api/_lib.js` |
 
 The Claude API key and the Supabase service key live only in Vercel's environment variables, never in the browser. Each user can read and write only their own row (row-level security). AI use is capped per user per day.
@@ -56,6 +59,7 @@ If `/api/config` isn't set up (for example when you open `index.html` straight f
    | `ANTHROPIC_MODEL` | optional, default `claude-sonnet-5-5` |
    | `COACH_DAILY_LIMIT` | optional, default 30 questions per user per day |
    | `REPORT_DAILY_LIMIT` | optional, default 5 reports per user per day |
+   | `FOOD_DAILY_LIMIT` | optional, default 15 meal-photo checks per user per day |
    | `GOOGLE_LOGIN` | `true` only after step 4 |
 
 4. **Deploy**. Your site is live at `https://<project>.vercel.app`. Go back to Supabase step 1.4 and add this address.
@@ -88,7 +92,7 @@ Add `http://localhost:3000` to Supabase's Redirect URLs to sign in locally.
 - Check health-data privacy rules for where your users live (for example India's DPDP Act, GDPR in the EU/UK).
 
 ## Safety rules built in
-- Calories never go below 1,200 (women) or 1,500 (men); weight-loss pace is capped at 25% below maintenance.
+- Users can pick 0.25–3 kg a week, but the plan never goes more than 1,000 kcal a day below maintenance, about 1% of body weight a week, or below 1,200 (women) / 1,500 (men) kcal. When the chosen pace isn't safe, the app shows the fastest safe pace and explains why.
 - Targets below a healthy BMI are blocked. Under-18s, pregnancy, an overactive thyroid and an underweight BMI get maintenance calories.
 - Users who select an eating disorder see no calorie numbers or weight targets, and the coach is told not to discuss them.
 - Joint, back, heart and blood-pressure conditions remove high-impact moves, heavy spinal loading or maximal efforts.

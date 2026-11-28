@@ -62,4 +62,5 @@
   C.coach = (context, history, question) => api('/api/coach', { context, history, question }).then(j => j.text);
   C.readReport = files => api('/api/read-report', { files }).then(j => j.result);
   C.deleteAccount = () => api('/api/delete-account', {});
+  C.foodPhoto = (file, country) => api('/api/food-photo', { file, country }).then(j => j.result);
 })();

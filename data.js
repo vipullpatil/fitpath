@@ -338,3 +338,69 @@
     ['alt', 'ALT (SGPT)', 'U/L', 1, 'Liver'], ['ast', 'AST (SGOT)', 'U/L', 1, 'Liver']
   ];
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* Ayurveda, current-eating habits, skin & hair */
+(function (G) {
+  const FP = G.FP;
+
+  // Short dosha quiz: each answer index maps to vata(0) / pitta(1) / kapha(2)
+  FP.DOSHA_QUIZ = [
+    ['Body frame', ['Slim, light, hard to gain weight', 'Medium, muscular', 'Broad, solid, gains weight easily']],
+    ['Skin', ['Dry, rough, cool', 'Warm, oily, prone to redness or acne', 'Thick, smooth, cool and moist']],
+    ['Appetite and digestion', ['Irregular, sometimes bloated', 'Strong; irritable if a meal is late', 'Steady but slow; can skip meals easily']],
+    ['Sleep', ['Light, wakes easily', 'Moderate, sound', 'Deep and long; slow to wake']],
+    ['Under stress you tend to be', ['Anxious or worried', 'Irritable or impatient', 'Withdrawn or sluggish']]
+  ];
+  FP.DOSHA = {
+    vata: { name: 'Vata', about: 'Air and space: light, dry and changeable. Benefits from warmth, routine and grounding food.',
+      favour: 'Warm, cooked, moist meals; soups, khichdi, dal, ghee in moderation, cooked root vegetables, oats, ripe sweet fruit, warm milk with spices',
+      reduce: 'Cold, raw and dry foods; skipped meals; excess caffeine; crackers and puffed snacks',
+      routine: ['Eat at the same times every day; don’t skip meals.', 'Prefer warm water and herbal teas (ginger, cumin).', 'Gentle, steady exercise such as walking, yoga and strength work; avoid overtraining.', 'Wind down early; a warm oil foot massage at night can help sleep.'] },
+    pitta: { name: 'Pitta', about: 'Fire and water: hot, sharp and intense. Benefits from cooling, calming food and habits.',
+      favour: 'Cooling foods: cucumber, leafy greens, coconut water, sweet fruit, buttermilk, moong dal, rice, barley, mint and coriander',
+      reduce: 'Very spicy, sour, fried and fermented foods; excess tea, coffee and alcohol; eating late when very hungry',
+      routine: ['Never skip lunch; make it your main meal.', 'Avoid intense workouts in midday heat; swim, cycle or train in the morning or evening.', 'Add cooling herbs such as coriander, fennel and mint.', 'Take short breaks to cool down; keep evenings calm.'] },
+    kapha: { name: 'Kapha', about: 'Earth and water: steady, heavy and stable. Benefits from lightness, warmth and activity.',
+      favour: 'Light, warm, spiced food: millets, barley, lentils, steamed vegetables, leafy greens, ginger, black pepper, turmeric, apples and pears',
+      reduce: 'Heavy, oily, sweet and cold foods; excess dairy, fried snacks and sweets; daytime naps after meals',
+      routine: ['Eat a light breakfast and an early, light dinner.', 'Exercise daily with some vigorous work: brisk walking, running, circuits.', 'Start the day with warm water, and with lemon if it suits your stomach.', 'Wake early and keep active; avoid long naps.'] }
+  };
+  FP.AYUR_GENERAL = [
+    'Make lunch, when digestion is strongest, the main meal; keep dinner light and at least 2–3 hours before bed.',
+    'Eat freshly cooked, warm food; sit down, eat slowly and stop at about three-quarters full.',
+    'Use digestive spices: cumin, coriander, fennel, ginger, ajwain and turmeric.',
+    'Sip warm water through the day rather than ice-cold drinks with meals.',
+    'Eat seasonal, local produce and follow a regular daily routine (dinacharya).',
+    'Herbal supplements (for example triphala, ashwagandha, guggul) can interact with medicines, including thyroid, diabetes and blood-pressure drugs. Take them only with advice from a qualified Ayurvedic practitioner and your doctor.'
+  ];
+
+  // Current eating habits: [key, question, options [value, label]]
+  FP.HABITS = [
+    ['sugarTea', 'Tea or coffee with sugar', [['0', 'None'], ['1', '1–2 cups a day'], ['3', '3 or more cups']]],
+    ['outside', 'Restaurant, takeaway or junk food', [['rare', 'Rarely'], ['week', 'Once a week'], ['often', 'Few times a week'], ['daily', 'Daily']]],
+    ['sweetDrinks', 'Soft drinks, packaged juice or energy drinks', [['never', 'Never'], ['some', 'Sometimes'], ['daily', 'Daily']]],
+    ['fried', 'Fried snacks (samosa, chips, pakora, namkeen)', [['rare', 'Rarely'], ['week', 'Weekly'], ['daily', 'Daily']]],
+    ['sweets', 'Sweets, desserts or biscuits', [['rare', 'Rarely'], ['week', 'Weekly'], ['daily', 'Daily']]],
+    ['late', 'Eating after 10 pm', [['no', 'No'], ['some', 'Sometimes'], ['often', 'Often']]],
+    ['waterNow', 'Water you drink now', [['low', 'Under 5 glasses'], ['mid', '5–8 glasses'], ['high', '9+ glasses']]]
+  ];
+
+  // Skin and hair concerns
+  FP.SKIN_TYPES = [['normal', 'Normal'], ['oily', 'Oily'], ['dry', 'Dry'], ['combo', 'Combination'], ['sensitive', 'Sensitive']];
+  FP.SKIN = {
+    acne: { name: 'Acne or breakouts', food: ['Cut sugary drinks, sweets and refined flour; high-sugar diets are linked to more acne.', 'Some people break out with milk, whey or chocolate; notice whether cutting back for 4–6 weeks helps.', 'Zinc and omega-3 foods: pumpkin seeds, chickpeas, walnuts, flaxseed, fish.'], care: ['Wash twice a day with a gentle cleanser; don’t scrub or pick.', 'Use non-comedogenic (oil-free) moisturiser and sunscreen.', 'Change pillowcases twice a week; keep phone screens clean.'], see: 'A dermatologist if acne is painful, cystic, scarring or not better after 3 months.' },
+    dull: { name: 'Dull or tired skin', food: ['Vitamin C foods every day: amla, guava, oranges, lemon, capsicum.', 'Colourful vegetables and fruit for antioxidants.', 'Drink enough water to keep urine pale.'], care: ['Sleep 7–9 hours; poor sleep shows on skin first.', 'Daily sunscreen; exfoliate gently once or twice a week at most.'], see: 'A doctor if dullness comes with fatigue or pale skin (check iron).' },
+    pigment: { name: 'Pigmentation or uneven tone', food: ['Vitamin C and antioxidant-rich foods; limit sugar.', 'Green tea and tomatoes (lycopene) support skin’s sun defence.'], care: ['Broad-spectrum SPF 30+ every day, reapplied outdoors; this matters most.', 'Avoid harsh bleaching creams and unprescribed steroid creams.'], see: 'A dermatologist for melasma or patches that spread.' },
+    dry: { name: 'Dry or flaky skin', food: ['Healthy fats: nuts, seeds, avocado, olive or mustard oil, fish.', 'Enough water through the day.'], care: ['Short lukewarm showers; moisturise within 3 minutes of washing.', 'Use fragrance-free creams with ceramides or glycerin.'], see: 'A doctor if very itchy, cracked or with rashes.' },
+    circles: { name: 'Dark circles', food: ['Iron-rich foods with vitamin C; reduce salt at night to limit puffiness.'], care: ['Regular 7–9 hour sleep; limit late-night screens.', 'Sunscreen and a gentle eye cream; treat allergies if you rub your eyes.'], see: 'A doctor if with fatigue (check haemoglobin and thyroid).' },
+    ageing: { name: 'Early lines or ageing', food: ['Protein at every meal for collagen; vitamin C foods daily.', 'Colourful fruit and vegetables; limit sugar and alcohol.'], care: ['Daily sunscreen (most visible ageing is sun damage); don’t smoke.', 'A night cream with retinol can help; start slowly and avoid during pregnancy.'], see: 'A dermatologist for prescription treatments.' }
+  };
+  FP.HAIR = {
+    fall: { name: 'Hair fall', food: ['Enough protein: aim for your daily target; crash diets often cause hair fall 2–3 months later.', 'Iron, zinc and B12: lentils, greens, eggs, pumpkin seeds, dairy or fish.', 'Don’t take high-dose biotin or vitamin A without a test; excess can worsen hair fall and skew blood tests.'], care: ['Gentle combing; avoid tight hairstyles and frequent heat styling.', 'Manage stress and sleep; hair responds 2–3 months after changes.'], see: 'A doctor or dermatologist if fall is sudden or patchy. Ask for haemoglobin, ferritin, thyroid (TSH), vitamin D and B12 tests.' },
+    dandruff: { name: 'Dandruff', food: ['Limit sugar and greasy food; include zinc and omega-3 foods.'], care: ['Use an anti-dandruff shampoo with ketoconazole, zinc pyrithione or selenium sulfide 2–3 times a week; leave on for 3–5 minutes.', 'Wash oil out within a few hours if you oil your scalp.'], see: 'A dermatologist if the scalp is red, itchy or spreading.' },
+    thin: { name: 'Thinning hair', food: ['Protein, iron, zinc and vitamin D-rich foods; avoid extreme calorie cuts.'], care: ['Be gentle when washing and drying; avoid tight styles.'], see: 'A dermatologist early; treatments such as minoxidil work best when started early.' },
+    grey: { name: 'Early greying', food: ['B12, copper and iron foods: dairy, eggs, nuts, seeds, lentils, leafy greens; amla for vitamin C.'], care: ['Don’t smoke; manage stress.'], see: 'A doctor to check B12, thyroid and vitamin D if greying starts before about 25–30.' },
+    dryhair: { name: 'Dry or frizzy hair', food: ['Healthy fats and enough water.'], care: ['Condition after every wash; limit heat tools and harsh colouring.', 'Use a silk or satin pillowcase; trim split ends every 8–10 weeks.'], see: '' }
+  };
+  FP.GLOW_DAILY = ['Drink your water target', 'Protein at every meal', '2 servings of fruit, one rich in vitamin C', 'Sunscreen in the morning', '7–9 hours of sleep'];
+})(typeof window !== 'undefined' ? window : globalThis);

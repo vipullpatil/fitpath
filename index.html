@@ -126,6 +126,44 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;z-index:60}
 .toast.on{opacity:1}
 .foot{font-size:13px;color:var(--mute);border-top:1px solid var(--line);margin-top:40px;padding-top:14px}
+
+/* v2: health dashboard */
+:root{--fig:light-dark(#1d2126,#eef0f2);--fig2:light-dark(#9aa1a9,#6d747c)}
+.card{box-shadow:0 1px 2px rgb(0 0 0/.04),0 8px 24px -12px rgb(0 0 0/.12)}
+.hero2{position:relative;overflow:hidden;border-radius:24px;padding:clamp(20px,3vw,32px);color:#f5f5f2;
+  background:radial-gradient(120% 140% at 100% 0%,rgb(255 106 43/.35) 0%,transparent 45%),radial-gradient(90% 120% at 0% 100%,rgb(32 178 107/.22) 0%,transparent 50%),linear-gradient(135deg,#14171b,#1d2228 60%,#191c20)}
+.hero2 h1{color:#fff;margin:.1em 0 .15em}
+.eyebrow{margin:0;font-size:14px;color:#c9ccd0;font-weight:500}
+.h2sub{color:#c9ccd0;margin:0}
+.h2top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.hero2 input[type=date]{background:rgb(255 255 255/.08);color:#fff;border-color:rgb(255 255 255/.18);color-scheme:dark}
+.h2rings{display:grid;grid-template-columns:1.3fr repeat(4,minmax(0,1fr));gap:12px;margin-top:20px;align-items:end}
+@media(max-width:760px){.h2rings{grid-template-columns:repeat(2,minmax(0,1fr))}.ring.big{grid-column:1/-1}}
+.ring{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.rwrap{position:relative;width:100%;max-width:118px;aspect-ratio:1}
+.ring.big .rwrap{max-width:150px}
+.rwrap svg{width:100%;height:100%;display:block}
+.rbg{fill:none;stroke:rgb(255 255 255/.10);stroke-width:9}
+.rfg{fill:none;stroke-width:9;stroke-linecap:round;animation:ringin 1.2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ringin{from{stroke-dashoffset:var(--c)}}
+.rin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.1}
+.rin b{font-size:clamp(17px,2.6vw,24px);font-weight:800;color:#fff}
+.ring.big .rin b{font-size:clamp(30px,4vw,40px)}
+.rin small{font-size:12px;color:#b9bdc2}
+.rl{font-size:13px;font-weight:600;color:#e4e6e8}
+details.notes{margin-top:14px;padding:14px 20px}details.notes summary{cursor:pointer;min-height:28px}
+.gauge{position:relative;display:flex;height:12px;border-radius:99px;overflow:hidden}
+.gauge i{display:block;height:100%}
+.gauge b{position:absolute;top:-4px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px var(--panel);transition:left .8s}
+.ex{display:flex;gap:12px;align-items:center}
+.fig-ex{flex:none;width:62px;height:62px;border-radius:14px;background:var(--soft);padding:4px}
+.fig-ex.big{width:96px;height:96px}
+.figsvg{width:100%;height:100%;display:block}
+.frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0}
+.frow input[type=text]{flex:1 1 160px}.frow input[type=number]{width:90px;flex:none}
+.frow input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.olist{margin:0;padding-left:22px}.olist li{padding:6px 0}
+.nav a{padding:10px 10px;font-size:14.5px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);white-space:normal}.stack td:empty{display:none}.card{padding:16px}}
 </style>
@@ -144,6 +182,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="cloud.js"></script>
 <script src="data.js"></script>
+<script src="figures.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
 </body>

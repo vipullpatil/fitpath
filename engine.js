@@ -16,6 +16,8 @@
     if (!(p.age >= 13 && p.age <= 100)) out.push({ err: 1, f: 'age', m: 'FitPath is for people aged 13 and over.' });
     if (!(p.height >= 120 && p.height <= 230)) out.push({ err: 1, f: 'height', m: 'Enter a height between 120 and 230 cm.' });
     if (!(p.weight >= 30 && p.weight <= 300)) out.push({ err: 1, f: 'weight', m: 'Enter a weight between 30 and 300 kg.' });
+    if (p.goal === 'lose' && p.target && p.weight && !(p.target < p.weight)) out.push({ err: 1, f: 'target', m: 'For weight loss, the target must be below your current weight.' });
+    if (p.goal === 'gain' && p.target && p.weight && !(p.target > p.weight)) out.push({ err: 1, f: 'target', m: 'For weight gain, the target must be above your current weight.' });
     if (p.height >= 120 && p.target) {
       const [lo] = FP.healthyRange(p.height);
       if (p.target < lo && p.target < p.weight) out.push({ err: 1, f: 'target', m: `That target is below a healthy weight for your height. The lowest healthy target is about ${lo} kg.` });
@@ -32,7 +34,9 @@
     const minor = p.age < 18;
     const bmi = FP.bmi(p.weight, p.height);
     const [lo, hi] = FP.healthyRange(p.height);
-    let goal = p.target < p.weight - 0.4 ? 'lose' : p.target > p.weight + 0.4 ? 'gain' : 'keep';
+    let goal = p.goal || (p.target < p.weight - 0.4 ? 'lose' : p.target > p.weight + 0.4 ? 'gain' : 'keep');
+    if (goal === 'lose' && !(p.target < p.weight)) goal = 'keep';
+    if (goal === 'gain' && !(p.target > p.weight)) goal = 'keep';
     const notes = [];
 
     const sexAdj = p.sex === 'm' ? 5 : p.sex === 'f' ? -161 : -78;
@@ -51,21 +55,35 @@
       if (has('hyper')) notes.push('With an overactive thyroid, weight loss is paused until your doctor confirms levels are stable.');
       if (bmi < 18.5) notes.push('Your BMI is already below the healthy range, so the plan does not create a calorie deficit.');
     }
-    const paceIdx = { gentle: 0, steady: 1, faster: 2 }[p.pace] ?? 1;
+    const pace = FP.paceKg(p);
     const floor = has('bf') ? 1800 : p.sex === 'm' ? 1500 : 1200;
+    let capped = false, safeMax = null;
     if (mode === 'lose') {
-      let def = [300, 500, 750][paceIdx];
-      if (policies.has('gentle') && def > 500) { def = 500; notes.push('Pace capped at a gentle rate because of your health profile.'); }
-      def = Math.min(def, tdee * 0.25);
-      kcal = Math.max(floor, tdee - def);
-      if (tdee - def < floor) notes.push(`Calories are held at a safe minimum of ${floor} kcal; adding steps and workouts will do the rest.`);
+      const want = pace * 7700 / 7;
+      // Safety limits: at most 1,000 kcal/day below maintenance, about 1% of body weight a week, never under the floor.
+      const limits = [1000, p.weight * 0.01 * 7700 / 7, tdee - floor];
+      if (policies.has('gentle')) limits.push(500);
+      if (policies.has('clearance')) limits.push(750);
+      const maxDef = Math.max(0, Math.min(...limits));
+      safeMax = round(maxDef * 7 / 7700, 0.05);
+      const def = Math.min(want, maxDef);
+      kcal = tdee - def;
+      if (want > maxDef + 20) {
+        capped = true;
+        notes.push(`You asked for ${pace} kg a week. That needs about ${round(want, 50).toLocaleString()} kcal a day less than you burn${want > tdee ? ', more than your body uses in a whole day' : ''}. Your plan uses the fastest safe pace for you: about ${safeMax} kg a week. The scale often drops faster in the first 1–2 weeks (water and stored carbs), then settles.`);
+      }
+      if (pace > 1) notes.push('Losing more than 1 kg a week raises the risk of muscle loss, gallstones, hair fall and fatigue. Keep protein high, do the strength sessions, and check in with your doctor.');
+      if (tdee - maxDef <= floor + 1) notes.push(`Calories are held at a safe minimum of ${floor} kcal; extra steps and workouts do the rest.`);
     } else if (mode === 'gain') {
-      kcal = tdee + [200, 300, 450][paceIdx];
+      const surplus = Math.min(pace * 7700 / 7, 750);
+      kcal = tdee + surplus;
+      if (pace > 0.5) notes.push('Gaining faster than about 0.5 kg a week adds mostly fat. Train with weights 3+ times a week so more of the gain is muscle.');
     }
     if (has('preg')) kcal = Math.max(kcal, tdee);
     kcal = round(kcal, 10);
 
     const weekly = (tdee - kcal) * 7 / 7700; // kg per week, + = loss
+    const pctOfBody = Math.abs(weekly) / p.weight * 100;
     const diff = Math.abs(p.weight - p.target);
     const weeks = mode !== 'keep' && Math.abs(weekly) > 0.05 ? Math.ceil(diff / Math.abs(weekly)) : null;
 
@@ -85,17 +103,35 @@
     let steps = { novice: 6000, beginner: 7000, intermediate: 9000, advanced: 10000 }[level];
     if (has('knee') || has('heart')) steps = Math.min(steps, 7000);
 
-    return { bmi, bmiLabel: FP.bmiLabel(bmi), lo, hi, bmr: round(bmr, 10), tdee: round(tdee, 10), kcal, goal, mode, weekly, weeks, protein,
+    return { bmi, bmiLabel: FP.bmiLabel(bmi), lo, hi, bmr: round(bmr, 10), tdee: round(tdee, 10), kcal, goal, mode, weekly, weeks, protein, pace, capped, safeMax, pctOfBody,
       carbs: round(carbs, 5), fat: round(fat, 5), fibre, water, steps, notes, ed, minor, conds, lowCarb, level };
+  };
+
+  FP.LOSS_PACES = [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3];
+  FP.GAIN_PACES = [0.25, 0.5, 0.75, 1];
+  FP.paceKg = p => {
+    const old = { gentle: 0.25, steady: 0.5, faster: 0.75 }[p.pace];
+    const v = old ?? +p.pace;
+    return v > 0 ? v : 0.5;
   };
 
   FP.levelOf = p => (p.abilities || []).includes('novice') || p.experience === 'novice' ? 'novice' : (p.experience || 'beginner');
 
   // ---------- Meals ----------
   const DIET_OK = { vegan: ['vg'], veg: ['vg', 'v'], jain: ['vg', 'v'], egg: ['vg', 'v', 'e'], pesc: ['vg', 'v', 'e', 'f'], nonveg: ['vg', 'v', 'e', 'f', 'n'] };
-  FP.slotsFor = p => (p.meals === 3 ? ['b', 'l', 'd'] : ['b', 'l', 's', 'd']);
-  FP.SLOT_NAME = { b: 'Breakfast', l: 'Lunch', s: 'Snack', d: 'Dinner' };
-  const SHARE = { 3: { b: .30, l: .38, d: .32 }, 4: { b: .25, l: .33, s: .12, d: .30 } };
+  const SLOTS = { 1: ['l', 's'], 2: ['b', 'd'], 3: ['b', 'l', 'd'], 4: ['b', 'l', 's', 'd'], 5: ['b', 'm', 'l', 's', 'd'] };
+  FP.slotsFor = p => SLOTS[p.meals] || SLOTS[4];
+  FP.SLOT_NAME = { b: 'Breakfast', m: 'Mid-morning snack', l: 'Lunch', s: 'Evening snack', d: 'Dinner' };
+  const SHARE = { 1: { l: .78, s: .22 }, 2: { b: .45, d: .55 }, 3: { b: .30, l: .38, d: .32 }, 4: { b: .25, l: .33, s: .12, d: .30 }, 5: { b: .22, m: .10, l: .30, s: .10, d: .28 } };
+  FP.slotLabel = (p, s) => (p.meals === 1 ? (s === 'l' ? 'Your one meal' : 'Add to the same meal') : p.meals === 2 && s === 'b' ? 'Brunch' : FP.SLOT_NAME[s]);
+  // Foods people avoid for religious, cultural or personal reasons
+  FP.AVOID = [['beef', 'Beef', /beef/i], ['pork', 'Pork', /pork|bacon|ham\b/i], ['lamb', 'Mutton / lamb', /lamb|mutton/i], ['chicken', 'Chicken / poultry', /chicken|turkey|shawarma/i], ['fish', 'Fish / seafood', /fish|salmon|tuna|tilapia|seafood|efo riro/i]];
+  FP.defaultAvoid = country => {
+    const c = FP.cuisineOf(country);
+    if (['India', 'Nepal', 'Sri Lanka'].includes(country)) return ['beef'];
+    if (['Pakistan', 'Bangladesh', 'Malaysia', 'Indonesia'].includes(country) || c === 'ME') return ['pork'];
+    return [];
+  };
 
   FP.pool = (p, slot) => {
     const cu = FP.cuisineOf(p.country);
@@ -104,9 +140,11 @@
     const okCls = DIET_OK[p.diet] || DIET_OK.veg;
     const al = p.allergies || [];
     const budget = { low: 1, mid: 2, high: 3 }[p.foodBudget] || 2;
+    if (slot === 'm') slot = 's';
     const base = FP.FOODS.filter(f => f[1] === slot && (f[0] === cu || f[0] === 'ALL')).map(f => ({ cu: f[0], slot: f[1], name: f[2], kcal: f[3], cls: f[4], tags: f[5].split(' ').filter(Boolean), cost: f[6] }));
     const hard = f => okCls.includes(f.cls) && !(p.diet === 'jain' && f.tags.includes('root'))
-      && !al.some(a => a === 'egg' ? f.cls === 'e' : a === 'seafood' ? f.cls === 'f' : f.tags.includes(a));
+      && !al.some(a => a === 'egg' ? f.cls === 'e' : a === 'seafood' ? f.cls === 'f' : f.tags.includes(a))
+      && !(p.avoid || []).some(a => { const r = FP.AVOID.find(x => x[0] === a); return r && r[2].test(f.name); });
     const soft = f => !f.tags.some(t => exTags.has(t));
     let list = base.filter(f => hard(f) && soft(f) && f.cost <= budget && f.cu !== 'ALL');
     if (list.length < 3) list = base.filter(f => hard(f) && soft(f) && f.cu !== 'ALL');
@@ -118,13 +156,13 @@
 
   FP.dayMeals = (p, plan, day, swaps = {}) => {
     const slots = FP.slotsFor(p);
-    const share = SHARE[slots.length];
+    const share = SHARE[SLOTS[p.meals] ? p.meals : 4];
     return slots.map((s, i) => {
       const pool = FP.pool(p, s);
-      const off = swaps[day + s] || 0;
+      const off = (swaps[day + s] || 0) + (s === 'm' ? 5 : 0);
       const item = pool[(day + i + off) % pool.length];
       const goalK = plan.kcal * share[s];
-      const mult = Math.min(2, Math.max(0.5, round(goalK / item.kcal, 0.25)));
+      const mult = Math.min(slots.length <= 2 ? 3 : 2, Math.max(0.5, round(goalK / item.kcal, 0.25)));
       return { slot: s, item, mult, kcal: round(item.kcal * mult, 10), poolSize: pool.length };
     });
   };
@@ -332,5 +370,50 @@
     if (st('hdl') === 'low') a.push('HDL is low: regular cardio, cutting refined carbs and including nuts and oily fish help raise it.');
     if (st('tg') === 'high' || st('tg') === 'border') a.push('Triglycerides are raised: cut sugar, sweets, fruit juice, alcohol and large white-rice portions.');
     return a;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Current-eating analysis, Ayurveda and skin & hair guidance */
+(function (G) {
+  const FP = G.FP;
+  FP.doshaFromQuiz = answers => {
+    const c = [0, 0, 0];
+    (answers || []).forEach(a => { if (a >= 0 && a <= 2) c[a]++; });
+    if (!c.some(Boolean)) return null;
+    return ['vata', 'pitta', 'kapha'][c.indexOf(Math.max(...c))];
+  };
+
+  // Turn the person's current habits into concrete swaps, biggest wins first
+  FP.habitTips = p => {
+    const h = p.habits || {}, t = [];
+    if (h.sweetDrinks === 'daily') t.push(['Swap daily soft drinks or juice for water, lemon water, buttermilk or unsweetened tea. One can is about 140 kcal and 9 teaspoons of sugar.', 3]);
+    else if (h.sweetDrinks === 'some') t.push(['Keep soft drinks and packaged juice for occasions; choose whole fruit instead.', 1]);
+    if (h.sugarTea === '3') t.push(['3+ cups of sweet tea or coffee add 100–200 kcal a day. Cut sugar by half this week, then half again; your taste adapts within 2–3 weeks.', 3]);
+    else if (h.sugarTea === '1') t.push(['Reduce sugar in tea or coffee to half a teaspoon, then none.', 1]);
+    if (h.outside === 'daily') t.push(['Eating out daily makes portions and oil hard to control. Pack a home lunch at least 3 days a week; when eating out, pick tandoori, grilled or dal options and skip extra rice, naan and fried sides.', 3]);
+    else if (h.outside === 'often') t.push(['Plan eating out for 1–2 meals a week and choose grilled, tandoori, steamed or salad-based dishes.', 2]);
+    if (h.fried === 'daily') t.push(['Swap daily fried snacks for roasted chana, makhana, sprouts chaat or fruit.', 3]);
+    else if (h.fried === 'week') t.push(['Keep fried snacks to once a week and pair them with salad.', 1]);
+    if (h.sweets === 'daily') t.push(['Daily sweets or biscuits add up fast. Keep one small sweet after lunch on 2–3 days a week, or have dates, fruit or dark chocolate (2 squares).', 2]);
+    if (h.late === 'often') t.push(['Late-night eating disturbs sleep and digestion. Finish dinner 2–3 hours before bed; if hungry later, have warm milk or a fruit.', 2]);
+    if (h.waterNow === 'low') t.push(['You drink under 5 glasses of water. Keep a bottle at your desk and drink a glass with every meal.', 2]);
+    const cur = p.currentMeals || {};
+    const txt = Object.values(cur).join(' ').toLowerCase();
+    if (/maida|white bread|pav|naan/.test(txt)) t.push(['Replace refined flour (maida, white bread, pav, naan) with whole wheat, millets or multigrain.', 2]);
+    if (/maggi|noodle|instant/.test(txt)) t.push(['Instant noodles are low in protein and high in salt; swap for poha, upma, oats or eggs.', 2]);
+    if (cur.b !== undefined && /skip|nothing|none|no breakfast/.test(String(cur.b).toLowerCase())) t.push(['You often skip breakfast. A protein breakfast (eggs, chilla, paneer, sprouts or curd) cuts cravings later in the day.', 2]);
+    return t.sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  };
+
+  // Skin & hair links to the person's plan and lab results
+  FP.glowLinks = (p, plan, labs) => {
+    const out = [], st = k => labs[k] ? (FP.labStatus(k, labs[k].v, p.sex) || [])[0] : null;
+    if (plan.mode === 'lose' && plan.weekly > 0.75) out.push('Fast weight loss can trigger hair shedding 2–3 months later. Keep protein at your target and don’t drop calories further.');
+    if (st('ferritin') === 'low' || st('hb') === 'low') out.push('Your report shows low iron or haemoglobin, a common cause of hair fall and dull skin. Follow your doctor’s treatment and eat iron-rich foods with vitamin C.');
+    if (st('tsh') && st('tsh') !== 'ok') out.push('Your thyroid result is outside the normal range; thyroid problems often cause hair fall and dry skin.');
+    if (st('vitd') && st('vitd') !== 'ok') out.push('Low vitamin D is linked with hair fall; ask your doctor about correcting it.');
+    if (st('b12') && st('b12') !== 'ok') out.push('Low B12 is linked with hair fall and early greying.');
+    if ((p.conditions || []).includes('pcos')) out.push('PCOS can cause acne and hair thinning; the low-GI diet and strength training in your plan help both.');
+    return out;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
