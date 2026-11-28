@@ -212,7 +212,7 @@ function draft() {
 }
 const radio = (name, val, opts, big) => `<div class="chips">${opts.map(([v, t, s]) => `<label class="chip ${big ? 'big' : ''}"><input type="radio" name="${name}" value="${esc(v)}" ${String(val) === String(v) ? 'checked' : ''}><span>${t}</span>${s ? `<small class="mute">${s}</small>` : ''}</label>`).join('')}</div>`;
 const checks = (name, vals, opts, big) => `<div class="chips">${opts.map(([v, t, s]) => `<label class="chip ${big ? 'big' : ''}"><input type="checkbox" name="${name}" value="${esc(v)}" ${vals.includes(v) ? 'checked' : ''}><span>${t}</span>${s ? `<small class="mute">${s}</small>` : ''}</label>`).join('')}</div>`;
-const paceSub = v => v <= 0.25 ? 'Easiest to keep up' : v === 0.5 ? 'Recommended' : v <= 1 ? 'Needs discipline' : 'Very aggressive';
+const paceSub = v => v <= 0.25 ? 'Easiest to keep up' : v === 0.5 ? 'Recommended' : v <= 1 ? 'Needs discipline' : v <= 2 ? 'Needs extra daily cardio' : 'Very aggressive: lots of cardio';
 
 function vSetup() {
   const d = draft(); const s = wStep; let body = '';
@@ -234,7 +234,9 @@ function vSetup() {
     <p class="mute" id="tgtHint">${d.height ? `A healthy weight for your height is about ${wFmt(FP.healthyRange(d.height)[0])} to ${wFmt(FP.healthyRange(d.height)[1])}.` : ''}</p>
     <label class="f">How fast do you want to ${d.goal === 'gain' ? 'gain' : 'lose'}? (per week)</label>
     ${radio('pace', d.pace, paces.map(v => [v, imp() ? (v * 2.2).toFixed(1) + ' lb' : v + ' kg', paceSub(v)]), true)}
-    ${d.goal === 'lose' ? '<div class="note">Above 1 kg a week, FitPath checks what is safe for your body (calories never go below a safe minimum) and uses the fastest safe pace. You’ll see the real number on the review step.</div>' : ''}`}`;
+    ${d.goal === 'lose' && d.pace > 1 ? `<label class="f">To lose faster, how much extra activity can you add every day?</label>
+    ${radio('extraMin', d.extraMin || 0, [[0, 'None'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [150, '2.5 hours']])}
+    <div class="note">Above 1 kg a week, FitPath keeps your food at a safe level and gets the rest from extra brisk walking, cycling, swimming or stair climbing. You’ll see exactly how fast your plan goes on the review step.</div>` : ''}`}`;
   } else if (s === 1) {
     const n = d.conditions.length;
     body = `<p>Pick any that apply. Your food choices, exercise intensity and swaps change for each one.</p>
@@ -301,6 +303,7 @@ function vSetup() {
       <div class="kpi"><b>${c.protein} g</b><span>protein a day</span></div>
       ${c.ed || c.mode === 'keep' ? '' : `<div class="kpi"><b>${wFmt(rate).replace(/\.\d /, m => m)}</b><span>per week (planned)</span></div>`}
       ${c.ed || !c.weeks ? '' : `<div class="kpi"><b>~${c.weeks} wk</b><span>to ${wFmt(d.target)}</span></div>`}
+      ${c.extraMin ? `<div class="kpi"><b>${c.extraMin} min</b><span>extra cardio a day</span></div>` : ''}
     </div>
     ${c.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}
     <table style="margin-top:14px"><tbody>
@@ -333,6 +336,7 @@ function readStep() {
     d.goal = val('goal') || 'lose';
     const t = $('#target'); if (t) d.target = wIn(t.value);
     const pc = val('pace'); if (pc) d.pace = +pc;
+    const xm = val('extraMin'); d.extraMin = d.goal === 'lose' && d.pace > 1 ? +(xm || 0) : 0;
     if (d.goal === 'keep') d.target = d.weight;
     if (d.goal === 'gain' && d.pace > 1) d.pace = 0.5;
   } else if (wStep === 1) { d.conditions = all('cond'); d.otherHealth = $('#otherHealth').value.trim().slice(0, 500); }
@@ -391,7 +395,7 @@ document.addEventListener('change', e => {
     $('#condSum').textContent = ids.length ? ids.length + ' selected' : 'None selected';
     $('#condTags').innerHTML = ids.map(id => `<span class="tag acc">${esc(FP.CONDITIONS.find(c => c.id === id).name)}</span>`).join('');
   }
-  if ((t.name === 'ab' && t.value === 'novice') || ['goal', 'ayur', 'dosha', 'meals'].includes(t.name)) { readStep(); render(); }
+  if ((t.name === 'ab' && t.value === 'novice') || ['goal', 'pace', 'ayur', 'dosha', 'meals'].includes(t.name)) { readStep(); render(); }
   if (t.id === 'country' && W) { readStep(); W.avoid = FP.defaultAvoid(W.country); render(); }
   if (t.id === 'height' || t.id === 'hft' || t.id === 'hin') {
     readStep(); const h = W.height; const el = $('#tgtHint');
@@ -400,6 +404,7 @@ document.addEventListener('change', e => {
   // tracker
   if (t.dataset.meal) { const l = logOf(editDate); l.meals = l.meals || {}; l.meals[t.dataset.meal] = t.checked; save(); t.closest('.check').classList.toggle('done', t.checked); }
   if (t.id === 'woDone') { logOf(editDate).wo = t.checked; save(); render(); }
+  if (t.id === 'xDone') { logOf(t.closest('#app') && location.hash === '#workout' ? keyOf() : editDate).extra = t.checked; save(); render(); }
   if (t.id === 'editDate') { editDate = t.value || keyOf(); render(); }
   if (['lw', 'lsteps', 'lsleep', 'lnotes'].includes(t.id)) {
     const l = logOf(editDate);
@@ -470,7 +475,8 @@ function healthScore(p, c, k) {
   const glasses = c.water ? Math.ceil(c.water / 0.25) : 8;
   const meals = slots.filter(s => (l.meals || {})[s]).length / slots.length;
   const sl = l.sleep >= 7 && l.sleep <= 9.5 ? 1 : l.sleep >= 6 ? 0.6 : l.sleep ? 0.3 : 0;
-  return Math.round(25 * meals + 20 * Math.min(1, (l.water || 0) / glasses) + 20 * Math.min(1, (l.steps || 0) / c.steps) + 15 * sl + 20 * (l.wo ? 1 : 0));
+  const move = c.extraMin ? ((l.wo ? 1 : 0) + (l.extra ? 1 : 0)) / 2 : (l.wo ? 1 : 0);
+  return Math.round(25 * meals + 20 * Math.min(1, (l.water || 0) / glasses) + 20 * Math.min(1, (l.steps || 0) / c.steps) + 15 * sl + 20 * move);
 }
 function mealsHTML(p, c, day, k) {
   const l = S.logs[k] || {}; const done = l.meals || {};
@@ -569,6 +575,11 @@ function glowHTML(k) {
 }
 document.addEventListener('change', e => { const i = e.target.dataset && e.target.dataset.glow; if (i == null) return; const l = logOf(editDate); l.glow = l.glow || {}; l.glow[i] = e.target.checked; save(); e.target.closest('.check').classList.toggle('done', e.target.checked); });
 
+function extraHTML(c, l) {
+  if (!c.extraMin) return '';
+  return `<div class="xcard"><div class="fig-ex">${FP.figure('walk', 'Brisk walking')}</div><div style="flex:1"><b>Fat-burn cardio: ${c.extraMin} min</b><br><small>Brisk walk, cycling, swimming or stairs, at a pace where talking is a little hard. Split it into 2–3 blocks. Burns about ${c.extraKcal} kcal.</small>
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="xDone" ${l.extra ? 'checked' : ''}><span>Done today</span></label></div></div>`;
+}
 function vToday() {
   const p = S.profile, c = plan(), k = editDate, isToday = k === keyOf();
   const l = S.logs[k] || {}, di = dayIdx(parseKey(k));
@@ -600,6 +611,7 @@ function vToday() {
     <div class="card"><div class="row between"><h2>Workout</h2><a href="#workout" class="mute">Full week</a></div>
       ${sessionHTML(sess)}
       <label class="check" style="margin-top:10px"><input type="checkbox" id="woDone" ${l.wo ? 'checked' : ''}><span><b>${sess.rest ? 'I did my recovery walk' : 'Workout done'}</b></span></label>
+      ${extraHTML(c, l)}
     </div>
     <div class="card"><h2>Daily log</h2>
       <div class="grid" style="gap:12px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
@@ -717,6 +729,7 @@ function vWorkout() {
   const done = (() => { const m = new Date(); m.setDate(m.getDate() - today); let n = 0; for (let i = 0; i < 7; i++) { const d = new Date(m); d.setDate(m.getDate() + i); if ((S.logs[keyOf(d)] || {}).wo && !wk.days[i].rest) n++; } return n; })();
   return `<h1>Your workout week</h1><p class="mute">${lvlName} · ${p.days} sessions × ${p.minutes} min · Week ${weekNo()} · ${done} of ${p.days} done this week</p>
   ${wk.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}
+  ${c.extraMin ? `<div class="card" style="margin-top:12px">${extraHTML(c, S.logs[keyOf()] || {})}<p class="mute" style="margin:8px 0 0">Every day, including rest days. In week 1 do half of it, in week 2 three-quarters, then the full amount. Running or hard cycling burns about twice as much per minute as brisk walking.</p></div>` : ''}
   ${wk.novice ? `<div class="note blue">New to working out? Each move below has a how-to line. Start slow, stop if anything hurts sharply, and aim for consistency over intensity. ${weekNo() >= 4 ? 'You’ve moved up to a beginner bodyweight circuit.' : 'From week 4 the plan steps up automatically.'}</div>` : ''}
   <div style="margin-top:14px">${wk.days.map((s, i) => `<details class="sess" ${i === today ? 'open' : ''}><summary><span class="dname">${FP.WEEKDAYS[i]}</span><span style="flex:1"><b>${esc(s.title)}</b>${i === today ? ' <span class="tag acc">today</span>' : ''}</span><span class="tag ${s.rest ? '' : s.type === 'cardio' ? 'blue' : 'acc'}">${s.rest ? 'rest' : s.type}</span></summary><div style="padding-bottom:14px">${sessionHTML(s)}</div></details>`).join('')}</div>
   <div class="grid" style="margin-top:20px">
@@ -775,7 +788,7 @@ function coachContext() {
   const recent = Object.keys(S.logs).sort().slice(-14).map(k => { const l = S.logs[k]; return `${k}: ${l.food && l.food.length ? 'extra food ' + l.food.reduce((s, f) => s + f.kcal, 0) + 'kcal ' : ''}${l.w ? 'weight ' + l.w.toFixed(1) + 'kg ' : ''}${l.steps ? 'steps ' + l.steps + ' ' : ''}${l.wo ? 'workout done ' : ''}${l.notes ? 'note "' + l.notes + '"' : ''}`; }).join('\n');
   return `You are FitPath's coach: a friendly expert combining a registered dietitian and a certified personal trainer. Answer in under 180 words, plain language, practical, specific to this person's country, cuisine, diet, budget and equipment. Use short bullet points where helpful.
 Safety rules: you are not a doctor; never advise changing or stopping medicines; for red-flag symptoms (chest pain, fainting, severe breathlessness, very high or low blood sugar, signs of an eating disorder) tell them to seek medical care promptly. Never suggest eating below 1200 kcal (women) or 1500 kcal (men), fasting for days, laxatives, diuretics or losing more than 1% body weight a week. ${c.ed ? 'This person has a history of an eating disorder: never mention calories, weight targets or restriction; focus on regular meals, wellbeing and professional support.' : ''} ${c.minor ? 'This person is under 18: no calorie deficits; involve parents and doctor.' : ''}
-Profile: ${p.name}, age ${p.age}, sex ${p.sex}, ${p.height} cm, ${p.weight} kg, target ${p.target} kg, goal ${c.mode}. Requested pace ${FP.paceKg(p)} kg/week, planned ${Math.abs(c.weekly).toFixed(2)} kg/week. Meals a day ${p.meals}. Does not eat: ${(p.avoid || []).join(', ') || 'no restrictions'}. Ayurveda: ${p.ayur ? (p.dosha || 'yes') : 'no'}. Skin type ${p.skinType || 'n/a'}; skin concerns ${(p.skin || []).join(', ') || 'none'}; hair concerns ${(p.hair || []).join(', ') || 'none'}. Current eating: ${Object.entries(p.currentMeals || {}).filter(([, v]) => v).map(([k, v]) => k + ': ' + v).join('; ') || 'not given'}; habits ${JSON.stringify(p.habits || {})}. Conditions: ${c.conds.map(x => x.name).join(', ') || 'none'}. Other health notes: ${p.otherHealth || 'none'}. Country ${p.country}, area ${p.area || 'n/a'} (${p.areaType}). Diet ${p.diet}; allergies ${p.allergies.join(', ') || 'none'}; food budget ${p.foodBudget}. Activity ${p.activity}. Exercise abilities ${p.abilities.join(', ')}, level ${wk.lvl}, access ${p.access.join(', ')}, ${p.days} days x ${p.minutes} min, fitness budget tier ${p.fitBudget}/3.
+Profile: ${p.name}, age ${p.age}, sex ${p.sex}, ${p.height} cm, ${p.weight} kg, target ${p.target} kg, goal ${c.mode}. Requested pace ${FP.paceKg(p)} kg/week, planned ${Math.abs(c.weekly).toFixed(2)} kg/week${c.extraMin ? ` using ${c.extraMin} min extra cardio a day` : ''}. Meals a day ${p.meals}. Does not eat: ${(p.avoid || []).join(', ') || 'no restrictions'}. Ayurveda: ${p.ayur ? (p.dosha || 'yes') : 'no'}. Skin type ${p.skinType || 'n/a'}; skin concerns ${(p.skin || []).join(', ') || 'none'}; hair concerns ${(p.hair || []).join(', ') || 'none'}. Current eating: ${Object.entries(p.currentMeals || {}).filter(([, v]) => v).map(([k, v]) => k + ': ' + v).join('; ') || 'not given'}; habits ${JSON.stringify(p.habits || {})}. Conditions: ${c.conds.map(x => x.name).join(', ') || 'none'}. Other health notes: ${p.otherHealth || 'none'}. Country ${p.country}, area ${p.area || 'n/a'} (${p.areaType}). Diet ${p.diet}; allergies ${p.allergies.join(', ') || 'none'}; food budget ${p.foodBudget}. Activity ${p.activity}. Exercise abilities ${p.abilities.join(', ')}, level ${wk.lvl}, access ${p.access.join(', ')}, ${p.days} days x ${p.minutes} min, fitness budget tier ${p.fitBudget}/3.
 Latest lab results: ${(() => { const L = FP.latestLabs(S.reports); return Object.keys(L).map(k => { const l = FP.LABS.find(x => x[0] === k); const s = FP.labStatus(k, L[k].v, p.sex); return `${l[1]} ${L[k].v} ${l[2]} (${s ? s[1] : ''}, ${L[k].date})`; }).join('; ') || 'none'; })()}.
 Plan: ${c.ed ? '' : c.kcal + ' kcal, '}protein ${c.protein} g, steps ${c.steps}. Week ${weekNo()}.
 Recent logs:\n${recent || 'none yet'}`;
