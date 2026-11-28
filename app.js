@@ -143,7 +143,7 @@ function vSignIn() {
       <div class="row"><input type="text" id="semail" inputmode="email" autocomplete="email" placeholder="you@example.com" style="flex:1"><button class="btn pri">Email me a sign-in link</button></div>
       <p class="err" id="serr" role="alert"></p></form>`}
       ${CL().google ? '<button class="btn" data-act="google" style="width:100%">Continue with Google</button>' : ''}
-      <p class="mute" style="margin-top:10px">No password needed. By continuing you agree to the <a href="/privacy.html">privacy notice</a>.</p>
+      <p class="mute" style="margin-top:10px">No password needed. By continuing you agree to the <a href="privacy.html">privacy notice</a>.</p>
     </div>
   </div>${heroPic()}</section>
   <p class="foot">FitPath gives general wellness guidance, not medical advice. If you have a health condition, take medicines or are pregnant, check with your doctor before changing your diet or exercise.</p>`;

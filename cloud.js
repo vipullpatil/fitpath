@@ -5,7 +5,7 @@
 
   C.init = async () => {
     try {
-      const r = await fetch('/api/config', { cache: 'no-store' });
+      const r = await fetch('api/config', { cache: 'no-store' });
       const cfg = r.ok ? await r.json() : null;
       if (!cfg || !cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase) return false;
       C.client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
@@ -31,11 +31,11 @@
   };
 
   C.sendLink = async email => {
-    const { error } = await C.client.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + '/' } });
+    const { error } = await C.client.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
     if (error) throw error;
   };
   C.signInGoogle = async () => {
-    const { error } = await C.client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
+    const { error } = await C.client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
     if (error) throw error;
   };
   C.signOut = () => C.client.auth.signOut();
@@ -54,7 +54,7 @@
     const { data } = await C.client.auth.getSession();
     const token = data.session && data.session.access_token;
     if (!token) { const e = new Error('Please sign in again.'); e.code = 'auth'; throw e; }
-    const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+    const r = await fetch(path.replace(/^\//, ''), { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.error || 'Request failed'); e.code = j.code || 'http_' + r.status; throw e; }
     return j;

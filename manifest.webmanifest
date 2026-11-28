@@ -2,9 +2,9 @@
   "name": "FitPath Coach",
   "short_name": "FitPath",
   "description": "Personal diet, workout and progress coach",
-  "start_url": "/#today",
+  "start_url": "./#today",
   "display": "standalone",
   "background_color": "#faf9f6",
   "theme_color": "#121417",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }
