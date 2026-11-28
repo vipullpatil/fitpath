@@ -1,0 +1,8 @@
+{
+  "name": "fitpath",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FitPath: personal diet, workout and progress coach",
+  "engines": { "node": ">=18" },
+  "scripts": { "dev": "vercel dev" }
+}

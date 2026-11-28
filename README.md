@@ -1,0 +1,94 @@
+# FitPath Coach
+
+A personal diet, workout and progress coach. Users sign in, fill in their body, health conditions, food habits, country, budget and what exercise they can do, and get:
+
+- a daily meal plan from their own cuisine, sized to a safe calorie target
+- a weekly workout plan (weights, running, cycling, calisthenics, bodyweight, or a guided plan for complete beginners), with safe swaps for health conditions
+- a daily tracker (weight, water, steps, sleep, meals, workouts) with a trend chart and weekly advice
+- medical report upload: Claude reads the lab values, the user confirms them, and FitPath flags results and suggests conditions
+- an AI coach that knows the user's plan
+
+## How it's built
+
+No framework and no build step.
+
+| Part | What | Where |
+|---|---|---|
+| Website | Plain HTML/CSS/JS | `index.html`, `app.js` (UI), `engine.js` (plan maths), `data.js` (foods, conditions, exercises, lab tests) |
+| Sign-in + database | Supabase (email link, optional Google) | `cloud.js` (browser), `supabase/schema.sql` |
+| Server functions | Vercel Node functions | `api/coach.js`, `api/read-report.js`, `api/delete-account.js`, `api/config.js` |
+| AI | Anthropic Claude API, called only from the server | `api/_lib.js` |
+
+The Claude API key and the Supabase service key live only in Vercel's environment variables, never in the browser. Each user can read and write only their own row (row-level security). AI use is capped per user per day.
+
+If `/api/config` isn't set up (for example when you open `index.html` straight from disk), the app still works in on-device mode without sign-in, sync or AI.
+
+---
+
+## Set it up (about 30 minutes)
+
+### 1. Supabase (database and sign-in)
+1. Create a free project at <https://supabase.com>.
+2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and click **Run**.
+3. **Project Settings → API** (or **API Keys**): copy
+   - the **Project URL**
+   - the **anon / publishable** key (public)
+   - the **service_role / secret** key (secret: never put it in code or share it)
+4. **Authentication → URL Configuration**: after step 3 below, set **Site URL** to your Vercel address (e.g. `https://fitpath.vercel.app`) and add the same address to **Redirect URLs**.
+5. Email sign-in works out of the box, but Supabase's built-in email sender has a very low hourly limit. Before inviting more than a few friends, add your own SMTP under **Authentication → Emails → SMTP settings** (Resend, Brevo, Postmark and similar have free tiers).
+
+### 2. Anthropic (the coach and report reading)
+1. Create an account at <https://console.anthropic.com>, add billing, and **set a monthly spending limit**.
+2. Create an API key.
+3. Usage is per request. The daily caps in step 3 (`COACH_DAILY_LIMIT`, `REPORT_DAILY_LIMIT`) stop one user from running up your bill.
+
+### 3. Vercel (hosting)
+1. At <https://vercel.com>, **Add New → Project → Import** this GitHub repo.
+2. Framework preset: **Other**. Leave the build and output settings empty.
+3. **Environment Variables**: add every variable from `.env.example`:
+
+   | Name | Value |
+   |---|---|
+   | `SUPABASE_URL` | Supabase Project URL |
+   | `SUPABASE_ANON_KEY` | anon / publishable key |
+   | `SUPABASE_SERVICE_ROLE_KEY` | service_role / secret key |
+   | `ANTHROPIC_API_KEY` | your Claude API key |
+   | `ANTHROPIC_MODEL` | optional, default `claude-sonnet-5-5` |
+   | `COACH_DAILY_LIMIT` | optional, default 30 questions per user per day |
+   | `REPORT_DAILY_LIMIT` | optional, default 5 reports per user per day |
+   | `GOOGLE_LOGIN` | `true` only after step 4 |
+
+4. **Deploy**. Your site is live at `https://<project>.vercel.app`. Go back to Supabase step 1.4 and add this address.
+
+### 4. Optional: "Continue with Google"
+1. In Google Cloud Console, create an OAuth client (Web application). Add Supabase's callback URL (shown in **Supabase → Authentication → Providers → Google**) as an authorised redirect URI.
+2. Paste the client ID and secret into Supabase's Google provider and enable it.
+3. Set `GOOGLE_LOGIN=true` in Vercel and redeploy.
+
+### 5. Share it
+Send the link. On a phone, friends can use **Add to Home Screen** to install it like an app.
+
+---
+
+## Updating
+Push to `main` and Vercel redeploys automatically.
+
+## Run locally
+```bash
+npm i -g vercel
+vercel link        # connect to your Vercel project
+vercel env pull    # downloads the environment variables into .env.local
+vercel dev         # http://localhost:3000
+```
+Add `http://localhost:3000` to Supabase's Redirect URLs to sign in locally.
+
+## Before you invite strangers
+- Have a registered dietitian or doctor review the content in `data.js` (foods, condition guidance, lab ranges) and `engine.js` (calorie rules).
+- Keep the "not medical advice" wording, and update `privacy.html` with your contact details.
+- Check health-data privacy rules for where your users live (for example India's DPDP Act, GDPR in the EU/UK).
+
+## Safety rules built in
+- Calories never go below 1,200 (women) or 1,500 (men); weight-loss pace is capped at 25% below maintenance.
+- Targets below a healthy BMI are blocked. Under-18s, pregnancy, an overactive thyroid and an underweight BMI get maintenance calories.
+- Users who select an eating disorder see no calorie numbers or weight targets, and the coach is told not to discuss them.
+- Joint, back, heart and blood-pressure conditions remove high-impact moves, heavy spinal loading or maximal efforts.
