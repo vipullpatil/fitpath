@@ -441,3 +441,25 @@
     return out;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* Meal builder: allowed foods for the person, and nutrition totals */
+(function (G) {
+  const FP = G.FP;
+  const OK = { vegan: ['vg'], veg: ['vg', 'v'], jain: ['vg', 'v'], egg: ['vg', 'v', 'e'], pesc: ['vg', 'v', 'e', 'f'], nonveg: ['vg', 'v', 'e', 'f', 'n'] };
+  FP.foodById = id => FP.FOODDB.find(f => f[0] === id);
+  FP.builderFoods = p => FP.FOODDB.filter(f => {
+    if (!(OK[p.diet] || OK.veg).includes(f[9])) return false;
+    const tags = f[10].split(' ');
+    if (p.diet === 'jain' && tags.includes('root')) return false;
+    if ((p.allergies || []).some(a => a === 'egg' ? f[9] === 'e' : a === 'seafood' ? f[9] === 'f' : tags.includes(a))) return false;
+    if ((p.avoid || []).some(a => { const r = FP.AVOID.find(x => x[0] === a); return r && r[2].test(f[2]); })) return false;
+    return true;
+  });
+  // items: [[id, qty], ...] -> totals
+  FP.nutrition = items => {
+    const t = { kcal: 0, p: 0, c: 0, f: 0, fib: 0 };
+    (items || []).forEach(([id, q]) => { const f = FP.foodById(id); if (!f || !(q > 0)) return; t.kcal += f[4] * q; t.p += f[5] * q; t.c += f[6] * q; t.f += f[7] * q; t.fib += f[8] * q; });
+    return { kcal: Math.round(t.kcal), p: Math.round(t.p * 10) / 10, c: Math.round(t.c), f: Math.round(t.f), fib: Math.round(t.fib * 10) / 10 };
+  };
+  FP.plateName = items => (items || []).filter(([, q]) => q > 0).map(([id, q]) => { const f = FP.foodById(id); return f ? (q !== 1 ? q + ' × ' : '') + f[2] : ''; }).filter(Boolean).join(', ');
+})(typeof window !== 'undefined' ? window : globalThis);

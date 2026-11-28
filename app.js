@@ -11,7 +11,7 @@ const dayIdx = (d = new Date()) => (d.getDay() + 6) % 7;
 const fmtDate = k => parseKey(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const KEY = 'fitpath.v1';
 
-const fresh = () => ({ v: 1, profile: null, logs: {}, swaps: {}, chat: [], reports: [], start: null, units: 'metric' });
+const fresh = () => ({ v: 1, profile: null, logs: {}, swaps: {}, custom: {}, chat: [], reports: [], start: null, units: 'metric' });
 let S = fresh();
 const HOSTED = !!window.FPCloud;
 let storeKey = KEY;
@@ -435,7 +435,7 @@ document.addEventListener('click', e => {
     try { sessionStorage.setItem('fp.out', '1'); } catch (er) {} renderOut();
   }
   if (a === 'reset') modal(`<h2>Delete everything?</h2><p>This removes your profile, plan, reports and every log${cloudOn ? ', and deletes your account' : dbRef ? ' from all your devices' : ' on this device'}. It can’t be undone.</p><div class="row between"><button class="btn" data-act="close">Keep my data</button><button class="btn pri" data-act="doreset">Delete</button></div>`);
-  if (a === 'close') closeModal();
+  if (a === 'close') { closeModal(); $('#modal').classList.remove('wide'); }
   if (a === 'doreset') {
     if (cloudOn) {
       b.disabled = true;
@@ -455,6 +455,82 @@ function renderOut() {
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-act="signin"]')) { sessionStorage.removeItem('fp.out'); location.hash = '#today'; render(); } });
 
+// ---------- meal builder ----------
+let BLD = null;
+const fmtQ = q => (q % 1 ? q.toFixed(1) : String(q));
+function plannedMeals(p, c, day) {
+  return FP.dayMeals(p, c, day, S.swaps).map(m => {
+    const items = (S.custom || {})[day + m.slot];
+    if (!items || !items.length) return m;
+    const nut = FP.nutrition(items);
+    return Object.assign({}, m, { custom: items, nut, kcal: nut.kcal });
+  });
+}
+function openBuilder(mode, slot, day) {
+  const p = S.profile, existing = mode === 'plan' ? ((S.custom || {})[day + slot] || []) : [];
+  BLD = { mode, slot: slot || FP.slotsFor(p)[0], day, cat: 'bread', q: '', qty: Object.fromEntries(existing) };
+  $('#modal').classList.add('wide'); renderBuilder(); $('#modal').classList.add('on');
+}
+function bItems() { return Object.entries(BLD.qty).filter(([, q]) => q > 0); }
+function bListHTML() {
+  const p = S.profile, foods = FP.builderFoods(p), q = BLD.q.trim().toLowerCase();
+  const list = q ? foods.filter(f => f[2].toLowerCase().includes(q)) : foods.filter(f => f[1] === BLD.cat);
+  if (!list.length) return '<p class="mute">No matching foods for your diet. Try another word, or use “Add food” to type it in.</p>';
+  return list.map(f => { const n = BLD.qty[f[0]] || 0; return `<li class="${n ? 'on' : ''}"><div style="flex:1;min-width:0"><b>${esc(f[2])}</b><br><small>${esc(f[3])} · ${f[4]} kcal · ${f[5]} g protein</small></div>
+    <div class="qty"><button type="button" class="btn sm" data-act="bminus" data-id="${f[0]}" aria-label="Less ${esc(f[2])}" ${n ? '' : 'disabled'}>−</button><b aria-live="polite">${fmtQ(n)}</b><button type="button" class="btn sm" data-act="bplus" data-id="${f[0]}" aria-label="More ${esc(f[2])}">+</button></div></li>`; }).join('');
+}
+function bSumHTML() {
+  const p = S.profile, items = bItems(), t = FP.nutrition(items), c = plan();
+  const mac = t.p * 4 + t.c * 4 + t.f * 9 || 1;
+  const verb = BLD.mode === 'plan' ? `Use for ${FP.slotLabel(p, BLD.slot).toLowerCase()} on ${FP.WEEKDAYS[BLD.day]}` : 'Add to today';
+  return `${items.length ? `<div class="row" style="gap:6px;margin-bottom:10px">${items.map(([id, q]) => `<span class="tag acc">${fmtQ(q)} × ${esc(FP.foodById(id)[2])}</span>`).join('')}</div>` : '<p class="mute">Tap + to add foods to your plate.</p>'}
+    <div class="nut">${[['Calories', t.kcal, 'kcal'], ['Protein', t.p, 'g'], ['Carbs', t.c, 'g'], ['Fat', t.f, 'g'], ['Fibre', t.fib, 'g']].map(([l, v, u]) => `<div><b>${v}</b><small>${u}</small><span>${l}</span></div>`).join('')}</div>
+    <div class="mbar" aria-hidden="true"><i style="flex:${t.p * 4};background:#20b26b"></i><i style="flex:${t.c * 4};background:#f2a516"></i><i style="flex:${t.f * 9};background:#4c8dff"></i></div>
+    <p class="mute" style="font-size:13px">${items.length ? `Protein ${Math.round(t.p * 4 / mac * 100)}% · carbs ${Math.round(t.c * 4 / mac * 100)}% · fat ${Math.round(t.f * 9 / mac * 100)}% of calories${c.ed ? '' : ` · ${Math.round(t.kcal / c.kcal * 100)}% of your daily target`}` : ''}</p>
+    <div class="row between"><button type="button" class="btn ghost" data-act="bclose">Cancel</button><button type="button" class="btn pri" data-act="bsave" ${items.length ? '' : 'disabled'}>${esc(verb)}</button></div>`;
+}
+function renderBuilder() {
+  const p = S.profile, slots = FP.slotsFor(p);
+  $('#modalBody').innerHTML = `<div class="row between"><h2 style="margin:0">Build your plate</h2><button class="btn sm ghost" data-act="bclose" aria-label="Close">✕</button></div>
+    ${BLD.mode === 'log' ? `<label class="f" for="bslot">Meal</label><select id="bslot">${slots.map(s => `<option value="${s}" ${s === BLD.slot ? 'selected' : ''}>${FP.slotLabel(p, s)}</option>`).join('')}<option value="x" ${BLD.slot === 'x' ? 'selected' : ''}>Extra / other</option></select>` : `<p class="mute">${FP.slotLabel(p, BLD.slot)} · ${FP.WEEKDAYS[BLD.day]}</p>`}
+    <input type="text" id="bq" placeholder="Search: bhakri, varan, cucumber…" value="${esc(BLD.q)}" style="margin-top:12px" aria-label="Search foods">
+    <div class="cats" role="group" aria-label="Food groups">${FP.BCATS.map(([k, t]) => `<button type="button" class="btn sm" data-act="bcat" data-c="${k}" aria-pressed="${!BLD.q && k === BLD.cat}">${t}</button>`).join('')}</div>
+    <ul class="blist" id="blist">${bListHTML()}</ul>
+    <div class="bsum" id="bsum">${bSumHTML()}</div>`;
+}
+function closeBuilder() { BLD = null; $('#modal').classList.remove('on', 'wide'); }
+document.addEventListener('input', e => { if (e.target.id === 'bq' && BLD) { BLD.q = e.target.value; $('#blist').innerHTML = bListHTML(); $$('[data-act="bcat"]').forEach(b => b.setAttribute('aria-pressed', String(!BLD.q && b.dataset.c === BLD.cat))); } });
+document.addEventListener('change', e => { if (e.target.id === 'bslot' && BLD) BLD.slot = e.target.value; });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'bopen') { openBuilder(b.dataset.mode, b.dataset.s, b.dataset.mode === 'plan' ? dietDay : dayIdx(parseKey(editDate))); return; }
+  if (!BLD) return;
+  if (a === 'bclose') closeBuilder();
+  if (a === 'bcat') { BLD.cat = b.dataset.c; BLD.q = ''; renderBuilder(); }
+  if (a === 'bplus' || a === 'bminus') {
+    const id = b.dataset.id, q = BLD.qty[id] || 0, f = FP.foodById(id);
+    const step = /katori|plate|cup|bowl|glass|portion|tbsp|tsp| g\b|g\)$/.test(f[3]) ? 0.5 : 1; // whole pieces for roti, bhakri, eggs, fruit
+    BLD.qty[id] = a === 'bplus' ? (q ? q + step : 1) : Math.max(0, q > 1 ? q - step : q - 0.5);
+    if (!BLD.qty[id]) delete BLD.qty[id];
+    $('#blist').innerHTML = bListHTML(); $('#bsum').innerHTML = bSumHTML();
+    const nb = $(`[data-act="${a}"][data-id="${id}"]`); if (nb && !nb.disabled) nb.focus();
+  }
+  if (a === 'bsave') {
+    const items = bItems().map(([id, q]) => [id, q]);
+    if (!items.length) return;
+    if (BLD.mode === 'plan') { S.custom = S.custom || {}; S.custom[BLD.day + BLD.slot] = items; toast('Saved to your plan'); }
+    else {
+      const t = FP.nutrition(items), l = logOf(editDate); l.food = l.food || [];
+      l.food.push({ id: Date.now().toString(36), n: FP.plateName(items), kcal: t.kcal, p: t.p, c: t.c, f: t.f, fib: t.fib, src: 'plate', slot: BLD.slot, items });
+      toast('Added to today');
+    }
+    closeBuilder(); save(); render();
+  }
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-act="bclear"]'); if (!b) return; delete (S.custom || {})[dietDay + b.dataset.s]; save(); render(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && BLD) closeBuilder(); });
+
 // ---------- today ----------
 const COL = { kcal: '#ff6a2b', water: '#4c8dff', steps: '#20b26b', sleep: '#9b7bff' };
 function ring(pct, label, value, sub, color, cls = '') {
@@ -462,13 +538,15 @@ function ring(pct, label, value, sub, color, cls = '') {
   return `<div class="ring ${cls}"><div class="rwrap"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" class="rbg"/><circle cx="50" cy="50" r="${r}" class="rfg" style="stroke:${color};stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${o.toFixed(1)};--c:${C.toFixed(1)}" transform="rotate(-90 50 50)"/></svg>
     <div class="rin"><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div></div><span class="rl">${label}</span></div>`;
 }
-const slotKcal = (p, c, day) => Object.fromEntries(FP.dayMeals(p, c, day, S.swaps).map(m => [m.slot, m.kcal]));
+const slotKcal = (p, c, day) => Object.fromEntries(plannedMeals(p, c, day).map(m => [m.slot, m.kcal]));
 function eaten(p, c, k) {
   const l = S.logs[k] || {}, sk = slotKcal(p, c, dayIdx(parseKey(k)));
   const plan = Object.entries(l.meals || {}).filter(([, v]) => v).reduce((a, [s]) => a + (sk[s] || 0), 0);
   const extra = (l.food || []).reduce((a, f) => a + (+f.kcal || 0), 0);
-  const prot = (l.food || []).reduce((a, f) => a + (+f.p || 0), 0);
-  return { plan, extra, total: plan + extra, prot };
+  const sum = k => Math.round((l.food || []).reduce((a, f) => a + (+f[k] || 0), 0));
+  const sk2 = Object.fromEntries(plannedMeals(p, c, dayIdx(parseKey(k))).filter(m => m.nut && (l.meals || {})[m.slot]).map(m => [m.slot, m.nut]));
+  const fromPlan = k2 => Object.values(sk2).reduce((a, n) => a + n[k2], 0);
+  return { plan, extra, total: plan + extra, prot: sum('p') + Math.round(fromPlan('p')), carbs: sum('c') + Math.round(fromPlan('c')), fat: sum('f') + Math.round(fromPlan('f')), fib: sum('fib') + Math.round(fromPlan('fib')) };
 }
 function healthScore(p, c, k) {
   const l = S.logs[k] || {}, slots = FP.slotsFor(p);
@@ -478,10 +556,11 @@ function healthScore(p, c, k) {
   const move = c.extraMin ? ((l.wo ? 1 : 0) + (l.extra ? 1 : 0)) / 2 : (l.wo ? 1 : 0);
   return Math.round(25 * meals + 20 * Math.min(1, (l.water || 0) / glasses) + 20 * Math.min(1, (l.steps || 0) / c.steps) + 15 * sl + 20 * move);
 }
+const nutLine = (n, c) => `${c.ed ? '' : n.kcal + ' kcal · '}${n.p} g protein · ${n.c} g carbs · ${n.f} g fat · ${n.fib} g fibre`;
 function mealsHTML(p, c, day, k) {
   const l = S.logs[k] || {}; const done = l.meals || {};
-  return FP.dayMeals(p, c, day, S.swaps).map(m => `<li><label class="check ${done[m.slot] ? 'done' : ''}"><input type="checkbox" data-meal="${m.slot}" ${done[m.slot] ? 'checked' : ''}>
-    <span><span class="tag">${FP.slotLabel(p, m.slot)}</span><br><span class="t"><b>${esc(m.item.name)}</b></span><br><small>${m.mult !== 1 ? m.mult + '× serving' : '1 serving'}${c.ed ? '' : ' · about ' + m.kcal + ' kcal'}</small></span></label></li>`).join('');
+  return plannedMeals(p, c, day).map(m => `<li><label class="check ${done[m.slot] ? 'done' : ''}"><input type="checkbox" data-meal="${m.slot}" ${done[m.slot] ? 'checked' : ''}>
+    <span><span class="tag">${FP.slotLabel(p, m.slot)}</span>${m.custom ? ' <span class="tag blue">my plate</span>' : ''}<br><span class="t"><b>${esc(m.custom ? FP.plateName(m.custom) : m.item.name)}</b></span><br><small>${m.custom ? nutLine(m.nut, c) : (m.mult !== 1 ? m.mult + '× serving' : '1 serving') + (c.ed ? '' : ' · about ' + m.kcal + ' kcal')}</small></span></label></li>`).join('');
 }
 function exFig(id, name) { return `<div class="fig-ex">${FP.figure(FP.EX_FIG[id] || 'walk', name)}</div>`; }
 function sessionHTML(s) {
@@ -507,13 +586,14 @@ function foodHTML(p, c, k) {
       ${FD.items.map((it, i) => `<div class="frow"><input type="checkbox" data-fi="${i}" checked aria-label="Include ${esc(it.name)}"><input type="text" data-fn="${i}" value="${esc(it.name)}" aria-label="Food"><input type="number" data-fk="${i}" value="${it.kcal}" aria-label="Calories"><span class="mute">kcal</span><input type="number" data-fp="${i}" value="${it.p}" aria-label="Protein grams"><span class="mute">g protein</span></div>`).join('')}
       <div class="row between" style="margin-top:10px"><button type="button" class="btn ghost" data-act="foodCancel">Cancel</button><button class="btn pri">Add to today</button></div></form>`;
   else body = `<div class="row">${aiOn() ? `<label class="btn pri" style="position:relative;display:inline-flex;align-items:center;cursor:pointer">Snap a meal<input type="file" id="foodPic" accept="image/*" capture="environment" style="position:absolute;inset:0;opacity:0;cursor:pointer" aria-label="Photo of your meal"></label>` : ''}
-      <button type="button" class="btn" data-act="foodAdd">Add food</button></div>
+      <button type="button" class="btn" data-act="bopen" data-mode="log">Build a meal</button><button type="button" class="btn" data-act="foodAdd">Add food</button></div>
       <form id="foodMan" hidden class="frow" style="margin-top:10px"><input type="text" id="fmN" placeholder="e.g. 2 samosas" aria-label="Food"><input type="number" id="fmK" placeholder="kcal" aria-label="Calories"><input type="number" id="fmP" placeholder="protein g" aria-label="Protein grams"><button class="btn sm pri">Add</button></form>`;
   return `<div class="card"><div class="row between"><h2>Calories eaten</h2><span class="tag ${e.total > c.kcal * 1.1 ? 'acc' : ''}">${n0(e.total)} / ${n0(c.kcal)} kcal</span></div>
     <div class="track" style="margin:6px 0 4px"><i style="width:${Math.min(100, e.total / c.kcal * 100).toFixed(0)}%;background:${e.total > c.kcal * 1.1 ? '#e2553b' : COL.kcal}"></i></div>
-    <p class="mute">${e.plan ? n0(e.plan) + ' kcal from planned meals you ticked' : 'Tick planned meals as you eat them'}${e.extra ? ` · ${n0(e.extra)} kcal extra food` : ''}${e.prot ? ` · ${e.prot} g protein logged` : ''}</p>
+    <p class="mute">${e.plan ? n0(e.plan) + ' kcal from planned meals you ticked' : 'Tick planned meals as you eat them'}${e.extra ? ` · ${n0(e.extra)} kcal from food you added` : ''}</p>
+    ${e.prot || e.carbs ? `<div class="nut sm">${[['Protein', e.prot, c.protein], ['Carbs', e.carbs, c.carbs], ['Fat', e.fat, c.fat], ['Fibre', e.fib, c.fibre]].map(([lb, v, tg]) => `<div><b>${v}</b><small>/ ${tg} g</small><span>${lb}</span></div>`).join('')}</div><p class="mute" style="font-size:12px">Counted from plates you built, meal photos and your own plates in the plan.</p>` : ''}
     ${FD.err ? `<p class="err" role="alert">${esc(FD.err)}</p>` : ''}${body}
-    ${list.length ? `<ul class="list" style="margin-top:8px">${list.map(f => `<li><span style="flex:1">${esc(f.n)}${f.src === 'photo' ? ' <span class="tag blue">photo</span>' : ''}</span><span>${n0(f.kcal)} kcal${f.p ? ' · ' + f.p + ' g' : ''}</span><button class="btn sm ghost" data-act="foodDel" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.n)}">✕</button></li>`).join('')}</ul>` : ''}
+    ${list.length ? `<ul class="list" style="margin-top:8px">${list.map(f => `<li><span style="flex:1">${esc(f.n)}${f.src === 'photo' ? ' <span class="tag blue">photo</span>' : f.src === 'plate' ? ' <span class="tag">plate</span>' : ''}${f.src === 'plate' && f.c != null ? `<br><small class="mute">${f.p} g protein · ${f.c} g carbs · ${f.f} g fat · ${f.fib} g fibre</small>` : ''}</span><span>${n0(f.kcal)} kcal${f.p ? ' · ' + f.p + ' g' : ''}</span><button class="btn sm ghost" data-act="foodDel" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.n)}">✕</button></li>`).join('')}</ul>` : ''}
   </div>`;
 }
 function foodPrompt(p) {
@@ -651,7 +731,7 @@ function ayurHTML(p) {
   </div><p class="mute">Ayurveda is a traditional system; this guidance sits alongside your evidence-based plan and doesn’t replace medical care.</p>`;
 }
 function vDiet() {
-  const p = S.profile, c = plan(), meals = FP.dayMeals(p, c, dietDay, S.swaps);
+  const p = S.profile, c = plan(), meals = plannedMeals(p, c, dietDay);
   const total = meals.reduce((a, m) => a + m.kcal, 0);
   const cu = FP.cuisineOf(p.country), bud = { low: 1, mid: 2, high: 3 }[p.foodBudget];
   const staples = [1, 2, 3].filter(i => i <= bud).map(i => FP.STAPLES[cu][i]).join(', ');
@@ -675,8 +755,8 @@ function vDiet() {
   <div class="days" role="group" aria-label="Day">${FP.WEEKDAYS.map((d, i) => `<button class="btn sm" data-act="day" data-d="${i}" aria-pressed="${i === dietDay}">${d}</button>`).join('')}</div>
   <div class="g2" style="margin-top:14px">
     <div class="card"><div class="row between"><h2>${FP.WEEKDAYS[dietDay]}${dietDay === dayIdx() ? ' (today)' : ''}</h2>${c.ed ? '' : `<span class="tag acc">${n0(total)} of ${n0(c.kcal)} kcal</span>`}</div>
-      <ul class="list">${meals.map(m => `<li><div style="flex:1"><span class="tag">${FP.slotLabel(p, m.slot)}</span><br><b>${esc(m.item.name)}</b><br><small>${m.mult !== 1 ? m.mult + '× serving' : '1 serving'}${c.ed ? '' : ' · about ' + m.kcal + ' kcal'}</small></div>
-        ${m.poolSize > 1 ? `<button class="btn sm" data-act="swap" data-s="${m.slot}">Swap</button>` : ''}</li>`).join('')}</ul>
+      <ul class="list">${meals.map(m => `<li><div style="flex:1"><span class="tag">${FP.slotLabel(p, m.slot)}</span>${m.custom ? ' <span class="tag blue">my plate</span>' : ''}<br><b>${esc(m.custom ? FP.plateName(m.custom) : m.item.name)}</b><br><small>${m.custom ? nutLine(m.nut, c) : (m.mult !== 1 ? m.mult + '× serving' : '1 serving') + (c.ed ? '' : ' · about ' + m.kcal + ' kcal')}</small></div>
+        <div class="row" style="gap:6px;justify-content:flex-end">${m.custom ? `<button class="btn sm" data-act="bopen" data-mode="plan" data-s="${m.slot}">Edit plate</button><button class="btn sm ghost" data-act="bclear" data-s="${m.slot}">Use plan</button>` : `${m.poolSize > 1 ? `<button class="btn sm" data-act="swap" data-s="${m.slot}">Swap</button>` : ''}<button class="btn sm" data-act="bopen" data-mode="plan" data-s="${m.slot}">Build my own</button>`}</div></li>`).join('')}</ul>
       ${!c.ed && total < c.kcal * 0.9 ? `<div class="note">Add an extra snack of about ${n0(c.kcal - total)} kcal (for example milk with a banana, or a handful of nuts) to reach your target.</div>` : ''}
       <p class="mute">Portions are sized to your target. A “serving” is a normal home portion: 1 katori (150 ml bowl) of dal or sabzi, 1 medium roti, 1 cup cooked rice.</p>
     </div>

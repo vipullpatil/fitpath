@@ -163,6 +163,20 @@ details.notes{margin-top:14px;padding:14px 20px}details.notes summary{cursor:poi
 .frow input[type=text]{flex:1 1 160px}.frow input[type=number]{width:90px;flex:none}
 .frow input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 .xcard{display:flex;gap:12px;align-items:flex-start;margin-top:14px;padding:12px;border-radius:14px;background:color-mix(in srgb,#20b26b 10%,var(--panel));border:1px solid color-mix(in srgb,#20b26b 35%,transparent)}
+.modal.wide .card{max-width:780px;max-height:92vh;overflow:auto}
+@media(max-width:600px){.modal.wide{padding:0}.modal.wide .card{max-height:100vh;height:100vh;border-radius:0}}
+.cats{display:flex;gap:6px;overflow-x:auto;padding:10px 0 6px;scrollbar-width:thin}.cats button{flex:none}
+.cats button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.blist{list-style:none;margin:0;padding:0;max-height:min(44vh,420px);overflow:auto;border:1px solid var(--line);border-radius:14px}
+.blist li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}.blist li:first-child{border-top:0}
+.blist li.on{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.qty{display:flex;align-items:center;gap:6px;flex:none}.qty b{min-width:2.4ch;text-align:center}
+.bsum{position:sticky;bottom:-20px;background:var(--panel);padding:14px 0 4px;margin-top:12px;border-top:1px solid var(--line)}
+.nut{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.nut.sm{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:10px}
+.nut div{background:var(--soft);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column}
+.nut b{font-size:20px;font-weight:800;line-height:1.1}.nut small{font-size:12px;color:var(--mute)}.nut span{font-size:12px;font-weight:600}
+@media(max-width:480px){.nut{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mbar{display:flex;height:8px;border-radius:99px;overflow:hidden;margin:10px 0 4px;background:var(--soft)}.mbar i{display:block}
 .olist{margin:0;padding-left:22px}.olist li{padding:6px 0}
 .nav a{padding:10px 10px;font-size:14.5px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
