@@ -235,7 +235,7 @@ function vSetup() {
     <label class="f">How fast do you want to ${d.goal === 'gain' ? 'gain' : 'lose'}? (per week)</label>
     ${radio('pace', d.pace, paces.map(v => [v, imp() ? (v * 2.2).toFixed(1) + ' lb' : v + ' kg', paceSub(v)]), true)}
     ${d.goal === 'lose' && d.pace > 1 ? `<label class="f">To lose faster, how much extra activity can you add every day?</label>
-    ${radio('extraMin', d.extraMin || 0, [[0, 'None'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [150, '2.5 hours']])}
+    ${radio('extraMin', d.extraMin || 0, [[0, 'None'], [30, '30 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [150, '2.5 hours'], [180, '3 hours']])}
     <div class="note">Above 1 kg a week, FitPath keeps your food at a safe level and gets the rest from extra brisk walking, cycling, swimming or stair climbing. You’ll see exactly how fast your plan goes on the review step.</div>` : ''}`}`;
   } else if (s === 1) {
     const n = d.conditions.length;
@@ -577,7 +577,7 @@ document.addEventListener('change', e => { const i = e.target.dataset && e.targe
 
 function extraHTML(c, l) {
   if (!c.extraMin) return '';
-  return `<div class="xcard"><div class="fig-ex">${FP.figure('walk', 'Brisk walking')}</div><div style="flex:1"><b>Fat-burn cardio: ${c.extraMin} min</b><br><small>Brisk walk, cycling, swimming or stairs, at a pace where talking is a little hard. Split it into 2–3 blocks. Burns about ${c.extraKcal} kcal.</small>
+  return `<div class="xcard"><div class="fig-ex">${FP.figure(c.cardioMet >= 6.5 ? 'run' : 'walk', 'Cardio')}</div><div style="flex:1"><b>Fat-burn cardio: ${c.extraMin} min</b><br><small>${c.cardioMet >= 8 ? 'Running, hard cycling or swimming' : c.cardioMet > 5 ? 'Jogging, cycling, swimming or stairs' : 'Brisk walk, cycling, swimming or stairs'}, at a pace where talking is a little hard. Split it into 2–3 blocks. Burns about ${c.extraKcal} kcal.</small>
     <label class="check" style="margin-top:8px"><input type="checkbox" id="xDone" ${l.extra ? 'checked' : ''}><span>Done today</span></label></div></div>`;
 }
 function vToday() {

@@ -66,16 +66,18 @@
       if (policies.has('gentle')) dietLimits.push(500);
       if (policies.has('clearance')) dietLimits.push(750);
       const dietMax = Math.max(0, Math.min(...dietLimits));
-      // Total: lean people (BMI under 27) stay within ~1% of body weight a week to protect muscle.
-      let totalCap = bmi < 27 ? p.weight * 0.01 * 7700 / 7 : Infinity;
+      // Total: people already in the healthy BMI range stay within ~1% of body weight a week to protect muscle.
+      let totalCap = bmi < 25 ? p.weight * 0.01 * 7700 / 7 : Infinity;
       if (policies.has('clearance') || policies.has('gentle')) totalCap = Math.min(totalCap, p.weight * 0.01 * 7700 / 7);
       const wantT = Math.min(want, totalCap);
       const def = Math.min(wantT, dietMax);
       kcal = tdee - def;
       // Activity side: extra daily cardio (brisk walking, cycling, swimming) covers the rest.
-      const kpm = 5 * 3.5 * p.weight / 200; // kcal per minute at moderate effort (~5 METs)
       const lvl = FP.levelOf(p);
-      let capMin = Math.min(+p.extraMin || 0, { novice: 60, beginner: 90, intermediate: 150, advanced: 150 }[lvl] || 90);
+      // kcal per minute: brisk walking for beginners, walk-jog/cycling for intermediate, running or hard cycling for advanced
+      const met = { novice: 5, beginner: 5, intermediate: 6.5, advanced: 8 }[lvl] || 5;
+      const kpm = met * 3.5 * p.weight / 200;
+      let capMin = Math.min(+p.extraMin || 0, lvl === 'novice' ? 90 : 180);
       if (policies.has('clearance') || conds.some(c => (c.block || []).includes('maxeffort'))) capMin = Math.min(capMin, 45);
       const remaining = wantT - def;
       if (remaining > 20 && capMin > 0) {
@@ -87,12 +89,12 @@
       if (want - total > 30) {
         capped = true;
         const got = round(total * 7 / 7700, 0.05);
-        let why = bmi < 27 && want > totalCap ? 'At your BMI, losing more than about 1% of body weight a week mostly costs muscle. ' : '';
+        let why = bmi < 25 && want > totalCap ? 'You are already in the healthy weight range, where losing more than about 1% of body weight a week mostly costs muscle. ' : '';
         if (!p.extraMin && pace > 1) why += 'Add extra daily activity (the question under the pace) to go faster. ';
         else if (capMin < (+p.extraMin || 0)) why += `Extra activity is capped at ${capMin} minutes a day for your ${policies.has('clearance') ? 'health profile' : 'current level'}. `;
         notes.push(`You asked for ${pace} kg a week. With safe calories${extraMin ? ` and ${extraMin} minutes of extra cardio a day` : ''}, your plan reaches about ${got} kg a week. ${why}The scale often drops faster in the first 1–2 weeks (water and stored carbs).`);
       } else if (extraMin) {
-        notes.push(`To lose ${pace} kg a week: eat about ${round(kcal, 10).toLocaleString()} kcal and add ${extraMin} minutes of brisk walking, cycling, swimming or stair climbing every day, on top of your workouts. Split it into 2–3 blocks if easier, and build up over the first 2 weeks.`);
+        notes.push(`To lose ${pace} kg a week: eat about ${round(kcal, 10).toLocaleString()} kcal and add ${extraMin} minutes of ${met >= 8 ? 'running, hard cycling or swimming' : met > 5 ? 'jogging, cycling, swimming or stair climbing' : 'brisk walking, cycling, swimming or stair climbing'} every day, on top of your workouts. Split it into 2–3 blocks if easier, and build up over the first 2 weeks.`);
       }
       if (pace > 1) notes.push('Fast loss needs high protein, 7–9 hours of sleep and the strength sessions to protect muscle. Watch for dizziness, unusual fatigue or joint pain, and get a check-up with your doctor first.');
       if (kcal <= floor + 1) notes.push(`Calories are held at a safe minimum of ${floor} kcal; the extra activity does the rest.`);
@@ -125,7 +127,7 @@
     let steps = { novice: 6000, beginner: 7000, intermediate: 9000, advanced: 10000 }[level];
     if (has('knee') || has('heart')) steps = Math.min(steps, 7000);
 
-    return { bmi, bmiLabel: FP.bmiLabel(bmi), lo, hi, bmr: round(bmr, 10), tdee: round(tdee, 10), kcal, goal, mode, weekly, weeks, protein, pace, capped, safeMax, pctOfBody, extraMin, extraKcal,
+    return { bmi, bmiLabel: FP.bmiLabel(bmi), lo, hi, bmr: round(bmr, 10), tdee: round(tdee, 10), kcal, goal, mode, weekly, weeks, protein, pace, capped, safeMax, pctOfBody, extraMin, extraKcal, cardioMet: mode === 'lose' ? ({ novice: 5, beginner: 5, intermediate: 6.5, advanced: 8 }[FP.levelOf(p)] || 5) : 5,
       carbs: round(carbs, 5), fat: round(fat, 5), fibre, water, steps, notes, ed, minor, conds, lowCarb, level };
   };
 
