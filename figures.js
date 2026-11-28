@@ -20,6 +20,8 @@
       { h: [96, 83], n: [86, 87], p: [56, 93], k1: [34, 99], f1: [14, 104], k2: [36, 99], f2: [16, 104], e1: [86, 104], a1: [100, 104], e2: [84, 104], a2: [98, 104] }] },
     core: { dur: 2.6, ground: 110, poses: [{ h: [20, 100], n: [32, 102], p: [62, 104], k1: [62, 82], f1: [80, 82], k2: [64, 82], f2: [82, 82], e1: [34, 86], a1: [36, 72], e2: [36, 86], a2: [38, 72] },
       { h: [20, 100], n: [32, 102], p: [62, 104], k1: [62, 82], f1: [80, 82], k2: [82, 98], f2: [100, 100], e1: [20, 92], a1: [6, 90], e2: [36, 86], a2: [38, 72] }] },
+    skip: { dur: 0.6, ground: 112, rope: true, poses: [{ h: [60, 26], n: [60, 38], p: [60, 68], k1: [63, 90], f1: [63, 112], k2: [57, 90], f2: [57, 112], e1: [70, 54], a1: [76, 66], e2: [50, 54], a2: [44, 66] },
+      { h: [60, 20], n: [60, 32], p: [60, 62], k1: [63, 84], f1: [63, 104], k2: [57, 84], f2: [57, 104], e1: [70, 48], a1: [76, 60], e2: [50, 48], a2: [44, 60] }] },
     calf: { dur: 1.8, poses: [P({}), { h: [60, 20], n: [60, 32], p: [60, 62], k1: [62, 85], f1: [63, 110], k2: [58, 85], f2: [57, 110], e1: [62, 46], a1: [62, 60], e2: [58, 46], a2: [58, 60] }] },
     jack: { dur: 1.2, poses: [{ h: [60, 26], n: [60, 38], p: [60, 68], k1: [62, 90], f1: [63, 112], k2: [58, 90], f2: [57, 112], e1: [66, 52], a1: [68, 66], e2: [54, 52], a2: [52, 66] },
       { h: [60, 26], n: [60, 38], p: [60, 68], k1: [70, 90], f1: [78, 112], k2: [50, 90], f2: [42, 112], e1: [74, 28], a1: [82, 14], e2: [46, 28], a2: [38, 14] }] },
@@ -56,8 +58,9 @@
     const ground = f.ground || 112;
     const bike = f.bike ? `<g style="stroke:var(--fig2)" stroke-width="3" fill="none"><circle cx="30" cy="96" r="15"/><circle cx="96" cy="96" r="15"/><path d="M30 96 L52 64 L62 92 L30 96 M52 64 L88 56 L96 96 M62 92 L88 56 M48 62 L58 62 M88 56 L92 50"/></g>` : '';
     const wt = f.weight ? `<rect x="${p0.a1[0] - 7}" y="${p0.a1[1] - 3}" width="14" height="6" rx="2" style="fill:var(--acc)">${an('x', poses.map(q => r1(q.a1[0] - 7)))}${an('y', poses.map(q => r1(q.a1[1] - 3)))}</rect>` : '';
+    const rope = f.rope ? `<path d="M44 66 Q60 120 76 66" fill="none" style="stroke:var(--acc)" stroke-width="2.5">${still ? '' : `<animate attributeName="d" values="M44 66 Q60 122 76 66;M44 62 Q60 -8 76 62;M44 66 Q60 122 76 66" dur="${f.dur}s" repeatCount="indefinite"/>`}</path>` : '';
     return `<svg class="figsvg" viewBox="0 0 120 120" role="img" aria-label="${label || name} demonstration"><rect x="4" y="${ground}" width="112" height="3" rx="1.5" style="fill:var(--line)"/>${bike}
       ${SEG.slice(0, 5).map(s => line(s, true)).join('')}${SEG.slice(5).map(s => line(s, false)).join('')}
-      <circle r="8" cx="${p0.h[0]}" cy="${p0.h[1]}" style="fill:var(--fig)">${an('cx', poses.map(q => r1(q.h[0])))}${an('cy', poses.map(q => r1(q.h[1])))}</circle>${wt}</svg>`;
+      <circle r="8" cx="${p0.h[0]}" cy="${p0.h[1]}" style="fill:var(--fig)">${an('cx', poses.map(q => r1(q.h[0])))}${an('cy', poses.map(q => r1(q.h[1])))}</circle>${wt}${rope}</svg>`;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

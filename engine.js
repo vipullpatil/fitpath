@@ -42,7 +42,7 @@
     const sexAdj = p.sex === 'm' ? 5 : p.sex === 'f' ? -161 : -78;
     const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + sexAdj;
     const act = { sed: 1.2, light: 1.375, mod: 1.55, high: 1.725 }[p.activity] || 1.375;
-    const trainKcal = (p.days || 0) * (p.minutes || 0) * 5 / 7;
+    const trainKcal = (p.days || 0) * (p.twoADay ? 45 : (p.minutes || 0)) * 5 / 7; // first session of the day
     const tdee = bmr * act + trainKcal;
 
     let kcal = tdee, mode = goal;
@@ -58,7 +58,7 @@
     const pace = FP.paceKg(p);
     const floor = has('bf') ? 1800 : p.sex === 'm' ? 1500 : 1200;
     let capped = false, safeMax = null;
-    let extraMin = 0, extraKcal = 0, wantKg = pace;
+    let extraMin = 0, extraKcal = 0, twoKcal = 0, cardioKcal = 0, wantKg = pace;
     if (mode === 'lose') {
       const want = pace * 7700 / 7;
       // Food side: at most 1,000 kcal/day below maintenance and never under the floor.
@@ -70,29 +70,35 @@
       let totalCap = bmi < 25 ? p.weight * 0.01 * 7700 / 7 : Infinity;
       if (policies.has('clearance') || policies.has('gentle')) totalCap = Math.min(totalCap, p.weight * 0.01 * 7700 / 7);
       const wantT = Math.min(want, totalCap);
-      const def = Math.min(wantT, dietMax);
+      const lvl = FP.levelOf(p);
+      // Twice-a-day training: the second 45-minute session (running/skipping circuits) is extra burn on top of maintenance.
+      twoKcal = p.twoADay ? Math.round((p.days || 0) * 45 * ((lvl === 'novice' ? 6 : 8) * 3.5 * p.weight / 200) / 7) : 0;
+      // Food deficit covers what the sessions don't, within safe limits.
+      const def = Math.max(0, Math.min(wantT - twoKcal, dietMax));
       kcal = tdee - def;
       // Activity side: extra daily cardio (brisk walking, cycling, swimming) covers the rest.
-      const lvl = FP.levelOf(p);
       // kcal per minute: brisk walking for beginners, walk-jog/cycling for intermediate, running or hard cycling for advanced
       const met = { novice: 5, beginner: 5, intermediate: 6.5, advanced: 8 }[lvl] || 5;
       const kpm = met * 3.5 * p.weight / 200;
       let capMin = Math.min(+p.extraMin || 0, lvl === 'novice' ? 90 : 180);
       if (policies.has('clearance') || conds.some(c => (c.block || []).includes('maxeffort'))) capMin = Math.min(capMin, 45);
-      const remaining = wantT - def;
+      const remaining = wantT - def - twoKcal;
       if (remaining > 20 && capMin > 0) {
         extraMin = Math.min(capMin, Math.ceil(remaining / kpm / 5) * 5);
         extraKcal = Math.round(extraMin * kpm);
       }
+      cardioKcal = extraKcal;
+      extraKcal += twoKcal;
       const total = def + extraKcal;
+      if (twoKcal) notes.push(`Your second daily session burns about ${Math.round(twoKcal * 7 / (p.days || 1))} kcal on training days, so you can eat ${def < dietMax ? 'more and still' : 'a safe amount and'} lose faster.`);
       safeMax = round((dietMax + (capMin ? capMin * kpm : 0)) * 7 / 7700, 0.05);
       if (want - total > 30) {
         capped = true;
         const got = round(total * 7 / 7700, 0.05);
         let why = bmi < 25 && want > totalCap ? 'You are already in the healthy weight range, where losing more than about 1% of body weight a week mostly costs muscle. ' : '';
-        if (!p.extraMin && pace > 1) why += 'Add extra daily activity (the question under the pace) to go faster. ';
+        if (!p.extraMin && pace > 1) why += 'Add extra daily activity (the question under the pace) or train twice a day to go faster. ';
         else if (capMin < (+p.extraMin || 0)) why += `Extra activity is capped at ${capMin} minutes a day for your ${policies.has('clearance') ? 'health profile' : 'current level'}. `;
-        notes.push(`You asked for ${pace} kg a week. With safe calories${extraMin ? ` and ${extraMin} minutes of extra cardio a day` : ''}, your plan reaches about ${got} kg a week. ${why}The scale often drops faster in the first 1–2 weeks (water and stored carbs).`);
+        notes.push(`You asked for ${pace} kg a week. With safe calories${twoKcal ? ', two workouts a day' : ''}${extraMin ? ` and ${extraMin} minutes of extra cardio a day` : ''}, your plan reaches about ${got} kg a week. ${why}The scale often drops faster in the first 1–2 weeks (water and stored carbs).`);
       } else if (extraMin) {
         notes.push(`To lose ${pace} kg a week: eat about ${round(kcal, 10).toLocaleString()} kcal and add ${extraMin} minutes of ${met >= 8 ? 'running, hard cycling or swimming' : met > 5 ? 'jogging, cycling, swimming or stair climbing' : 'brisk walking, cycling, swimming or stair climbing'} every day, on top of your workouts. Split it into 2–3 blocks if easier, and build up over the first 2 weeks.`);
       }
@@ -127,7 +133,7 @@
     let steps = { novice: 6000, beginner: 7000, intermediate: 9000, advanced: 10000 }[level];
     if (has('knee') || has('heart')) steps = Math.min(steps, 7000);
 
-    return { bmi, bmiLabel: FP.bmiLabel(bmi), lo, hi, bmr: round(bmr, 10), tdee: round(tdee, 10), kcal, goal, mode, weekly, weeks, protein, pace, capped, safeMax, pctOfBody, extraMin, extraKcal, cardioMet: mode === 'lose' ? ({ novice: 5, beginner: 5, intermediate: 6.5, advanced: 8 }[FP.levelOf(p)] || 5) : 5,
+    return { bmi, bmiLabel: FP.bmiLabel(bmi), lo, hi, bmr: round(bmr, 10), tdee: round(tdee, 10), kcal, goal, mode, weekly, weeks, protein, pace, capped, safeMax, pctOfBody, extraMin, extraKcal, twoKcal, cardioKcal, cardioMet: mode === 'lose' ? ({ novice: 5, beginner: 5, intermediate: 6.5, advanced: 8 }[FP.levelOf(p)] || 5) : 5,
       carbs: round(carbs, 5), fat: round(fat, 5), fibre, water, steps, notes, ed, minor, conds, lowCarb, level };
   };
 
@@ -290,6 +296,39 @@
     return { type: 'cardio', mode: k, title, desc, notes, warm: '5 min easy', cool: '5 min easy + calf and hip stretches' };
   }
 
+
+  // Twice-a-day plan: one outdoor session (run + bodyweight) and one indoor/gym session (skipping + weights)
+  function outdoorSession(p, lvl, B, i) {
+    const impact = B.has('impact'), hard = !B.has('hiit');
+    const bike = (p.access || []).includes('bicycle');
+    let lead;
+    if (impact) lead = bike ? { mode: 'cycle', title: 'Outdoor ride', desc: '20 min steady cycling, a few short climbs.' } : { mode: 'walk', title: 'Power walk', desc: '20 min fast walk with a few hills or stairs; no running to protect your joints.' };
+    else lead = { mode: 'run', title: 'Run', desc: {
+      novice: '15 min walk–jog: 1 min easy jog, 2 min walk.',
+      beginner: '20 min: 2 min easy jog, 1 min walk.',
+      intermediate: i % 2 && hard ? '20 min intervals: 8 × (1 min fast, 1 min easy jog).' : '20 min easy run at talking pace.',
+      advanced: i % 2 && hard ? '20 min: 10 × (1 min hard, 1 min easy).' : '20 min tempo: comfortably hard, steady.'
+    }[lvl] || '20 min easy run.' };
+    const s = strengthSession('body', Object.assign({}, p, { minutes: 35 }), lvl === 'novice' ? 'beginner' : lvl, B, 0);
+    s.items = s.items.slice(0, 5);
+    s.rounds = 3;
+    return Object.assign(s, { title: 'Outdoor: ' + lead.title.toLowerCase() + ' + bodyweight', where: 'outdoor', lead,
+      warm: '5 min brisk walk, leg swings and arm circles', cool: '5 min easy walk and stretches',
+      tips: ['Do the run first, then 3 rounds of the circuit (40 s work, 20 s rest), in a park, ground or quiet road.'].concat(B.has('maxeffort') ? ['Keep effort moderate: you should be able to speak in short sentences.'] : []) });
+  }
+  function gymSession(p, lvl, B, i) {
+    const gymOk = (p.access || []).some(a => a === 'gym' || a === 'dumbbells');
+    const impact = B.has('impact');
+    const lead = impact ? (gymOk ? { mode: 'cycle', title: 'Cardio machine', desc: '8 min cross-trainer, rowing machine or stationary bike, building to brisk.' } : { mode: 'walk', title: 'Low-impact cardio', desc: '8 min fast marching on the spot or step-ups on a low step.' })
+      : { mode: 'skip', title: 'Skipping', desc: lvl === 'novice' || lvl === 'beginner' ? '5 × (40 s skipping, 40 s rest). March on the spot if you trip a lot.' : '6 × (1 min skipping, 30 s rest).' };
+    const s = strengthSession(gymOk ? 'weights' : 'body', Object.assign({}, p, { minutes: 35 }), lvl === 'novice' ? 'beginner' : lvl, B, i % 2);
+    s.items = s.items.slice(0, 5);
+    return Object.assign(s, { title: (gymOk ? 'Gym' : 'Indoor') + ': skipping + ' + (gymOk ? 'weights' : 'circuit'), where: 'indoor', lead,
+      finisher: impact ? (gymOk ? 'Finisher: 5 min incline walk on the treadmill.' : 'Finisher: 5 min fast marching or stair climbing.') : 'Finisher: 3 min skipping (30 s on, 30 s off) or 5 min incline treadmill walk.',
+      warm: '5 min: skipping slowly or brisk treadmill walk, then joint circles',
+      tips: (s.tips || []).concat(['Rest 45–60 s between sets to keep your heart rate up.']) });
+  }
+
   FP.week = (p, weekNo = 1) => {
     let lvl = FP.levelOf(p);
     if (lvl === 'novice' && weekNo >= 4) lvl = 'beginner';
@@ -313,6 +352,12 @@
     for (let d = 0; d < 7; d++) {
       const idx = slots.indexOf(d);
       if (idx < 0) { days.push({ rest: true, title: 'Active recovery', desc: 'Easy 20–30 min walk and 10 min of stretching. Rest is when muscles rebuild.' }); continue; }
+      if (p.twoADay) {
+        const out = outdoorSession(p, lvl, B, idx), gym = gymSession(p, lvl, B, idx);
+        const outAM = p.twoOrder !== 'gymAM';
+        days.push({ double: true, title: 'Two workouts: ' + (outAM ? 'outdoor AM, gym PM' : 'gym AM, outdoor PM'), am: outAM ? out : gym, pm: outAM ? gym : out });
+        continue;
+      }
       const strengthTurn = n <= 2 ? true : idx % 2 === 0;
       let s;
       if (strengthTurn) {

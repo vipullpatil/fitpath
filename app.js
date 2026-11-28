@@ -105,7 +105,7 @@ function streak() {
 function hasLog(k) { const l = S.logs[k]; return !!l && (l.w || l.water || l.steps || l.wo || (l.food && l.food.length) || Object.values(l.meals || {}).some(Boolean)); }
 
 // ---------- nav ----------
-const VIEWS = [['today', 'Today'], ['diet', 'Diet'], ['workout', 'Workout'], ['glow', 'Skin & hair'], ['health', 'Health & coach'], ['progress', 'Progress'], ['me', 'Profile']];
+const VIEWS = [['today', 'Today'], ['diet', 'Diet'], ['workout', 'Workout'], ['glow', 'Skin & hair'], ['hard', '75 Hard'], ['health', 'Health & coach'], ['progress', 'Progress'], ['me', 'Profile']];
 function nav(view) {
   $('#nav').innerHTML = S.profile ? VIEWS.map(([id, t]) => `<a href="#${id}" ${id === view ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
   $('#acct').textContent = account && account.name ? account.name : dbRef ? 'Signed in' : S.profile ? 'Saved on this device' : '';
@@ -120,7 +120,7 @@ function render() {
   if (!VIEWS.some(x => x[0] === v) && !['welcome', 'setup'].includes(v)) v = 'today';
   nav(v);
   const app = $('#app');
-  try { app.innerHTML = ({ welcome: vWelcome, setup: vSetup, today: vToday, diet: vDiet, workout: vWorkout, health: vHealth, glow: vGlow, progress: vProgress, me: vMe })[v](); }
+  try { app.innerHTML = ({ welcome: vWelcome, setup: vSetup, today: vToday, diet: vDiet, workout: vWorkout, health: vHealth, glow: vGlow, hard: vHard, progress: vProgress, me: vMe })[v](); }
   catch (e) { console.error(e); app.innerHTML = `<div class="card"><h2>Something went wrong</h2><p>${esc(e.message)}</p></div>`; }
   if (v === 'progress') drawChart();
   if (v === 'health') { const c = $('#chat'); if (c) c.scrollTop = c.scrollHeight; }
@@ -292,6 +292,9 @@ function vSetup() {
       <div><label class="f">Days a week you can train</label>${radio('days', d.days, [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']])}</div>
       <div><label class="f">Minutes per session</label>${radio('minutes', d.minutes, [[20, '20'], [30, '30'], [45, '45'], [60, '60']])}</div>
     </div>
+    ${d.goal === 'lose' && !d.abilities.includes('novice') ? `<label class="f">Want faster results? Train twice a day</label>
+    ${radio('twoADay', d.twoADay ? 'yes' : 'no', [['no', 'One workout a day'], ['yes', '2 × 45 min: one outdoor (run + bodyweight), one indoor (gym + skipping)']], true)}
+    ${d.twoADay ? `<label class="f">Which in the morning?</label>${radio('twoOrder', d.twoOrder || 'outAM', [['outAM', 'Outdoor in the morning, gym in the evening'], ['gymAM', 'Gym in the morning, outdoor in the evening']], true)}<p class="mute">Both sessions are 45 minutes. Keep at least 6 hours between them, and eat a protein snack after the first.</p>` : ''}` : ''}
     <label class="f">Monthly money for fitness</label>${radio('fitBudget', d.fitBudget, [[0, 'Nothing', 'Free options only'], [1, 'A little', 'Bands, mat, rope'], [2, 'Moderate', 'Dumbbells or basic gym'], [3, 'Comfortable', 'Gym + trainer']], true)}`;
   } else {
     const p = Object.assign({}, d); const c = FP.calc(p);
@@ -312,7 +315,7 @@ function vSetup() {
       <tr><th>Health</th><td>${d.conditions.map(id => esc(FP.CONDITIONS.find(x => x.id === id).name)).join(', ') || 'None listed'}</td></tr>
       <tr><th>Food</th><td>${esc(FP.DIETS.find(x => x[0] === d.diet)[1])}${d.avoid.length ? ', no ' + d.avoid.join(', ') : ''}; ${d.meals} meal${d.meals > 1 ? 's' : ''} a day; ${esc(d.country)}${d.ayur && FP.DOSHA[d.dosha] ? '; Ayurveda (' + FP.DOSHA[d.dosha].name + ')' : ''}</td></tr>
       <tr><th>Skin & hair</th><td>${[...d.skin.map(k => FP.SKIN[k].name), ...d.hair.map(k => FP.HAIR[k].name)].join(', ') || 'No concerns'}</td></tr>
-      <tr><th>Exercise</th><td>${esc(ab)} · ${d.days} days × ${d.minutes} min</td></tr>
+      <tr><th>Exercise</th><td>${esc(ab)} · ${d.days} days × ${d.twoADay ? '2 workouts of 45 min' : d.minutes + ' min'}</td></tr>
     </tbody></table>
     <label class="check" style="margin-top:16px"><input type="checkbox" id="agree" ${d.agree ? 'checked' : ''}><span>I understand FitPath gives general guidance, not medical advice, and I’ll check with my doctor about any health condition.</span></label>`;
   }
@@ -353,6 +356,8 @@ function readStep() {
     d.abilities = all('ab'); const ex = val('experience'); if (ex) d.experience = ex;
     if (d.abilities.includes('novice')) d.experience = 'novice'; else if (d.experience === 'novice') d.experience = 'beginner';
     d.access = all('access'); d.days = +(val('days') || 3); d.minutes = +(val('minutes') || 30); d.fitBudget = +(val('fitBudget') ?? 1);
+    d.twoADay = d.goal === 'lose' && !d.abilities.includes('novice') && val('twoADay') === 'yes'; d.twoOrder = val('twoOrder') || d.twoOrder || 'outAM';
+    if (d.twoADay) d.minutes = 45;
   } else { d.agree = $('#agree').checked; }
 }
 function stepError() {
@@ -395,7 +400,7 @@ document.addEventListener('change', e => {
     $('#condSum').textContent = ids.length ? ids.length + ' selected' : 'None selected';
     $('#condTags').innerHTML = ids.map(id => `<span class="tag acc">${esc(FP.CONDITIONS.find(c => c.id === id).name)}</span>`).join('');
   }
-  if ((t.name === 'ab' && t.value === 'novice') || ['goal', 'pace', 'ayur', 'dosha', 'meals'].includes(t.name)) { readStep(); render(); }
+  if ((t.name === 'ab' && t.value === 'novice') || ['goal', 'pace', 'ayur', 'dosha', 'meals', 'twoADay'].includes(t.name)) { readStep(); render(); }
   if (t.id === 'country' && W) { readStep(); W.avoid = FP.defaultAvoid(W.country); render(); }
   if (t.id === 'height' || t.id === 'hft' || t.id === 'hin') {
     readStep(); const h = W.height; const el = $('#tgtHint');
@@ -404,6 +409,7 @@ document.addEventListener('change', e => {
   // tracker
   if (t.dataset.meal) { const l = logOf(editDate); l.meals = l.meals || {}; l.meals[t.dataset.meal] = t.checked; save(); const y = window.scrollY; render(); window.scrollTo(0, y); }
   if (t.id === 'woDone') { logOf(editDate).wo = t.checked; save(); render(); }
+  if (t.id === 'wo2Done') { logOf(editDate).wo2 = t.checked; save(); render(); }
   if (t.id === 'xDone') { logOf(t.closest('#app') && location.hash === '#workout' ? keyOf() : editDate).extra = t.checked; save(); render(); }
   if (t.id === 'editDate') { editDate = t.value || keyOf(); render(); }
   if (['lw', 'lsteps', 'lsleep', 'lnotes'].includes(t.id)) {
@@ -553,7 +559,8 @@ function healthScore(p, c, k) {
   const glasses = c.water ? Math.ceil(c.water / 0.25) : 8;
   const meals = slots.filter(s => (l.meals || {})[s]).length / slots.length;
   const sl = l.sleep >= 7 && l.sleep <= 9.5 ? 1 : l.sleep >= 6 ? 0.6 : l.sleep ? 0.3 : 0;
-  const move = c.extraMin ? ((l.wo ? 1 : 0) + (l.extra ? 1 : 0)) / 2 : (l.wo ? 1 : 0);
+  const parts = [l.wo ? 1 : 0].concat(p.twoADay && !FP.week(p, weekNo()).days[dayIdx(parseKey(k))].rest ? [l.wo2 ? 1 : 0] : []).concat(c.extraMin ? [l.extra ? 1 : 0] : []);
+  const move = parts.reduce((x, y) => x + y, 0) / parts.length;
   return Math.round(25 * meals + 20 * Math.min(1, (l.water || 0) / glasses) + 20 * Math.min(1, (l.steps || 0) / c.steps) + 15 * sl + 20 * move);
 }
 function dayNut(p, c, day) {
@@ -586,10 +593,12 @@ function mealsHTML(p, c, day, k) {
     <span><span class="tag">${FP.slotLabel(p, m.slot)}</span>${m.custom ? ' <span class="tag blue">my plate</span>' : ''}<br><span class="t"><b>${esc(m.custom ? FP.plateName(m.custom) : m.item.name)}</b></span><br><small>${m.custom ? nutLine(m.nut, c) : (m.mult !== 1 ? m.mult + '× serving' : '1 serving') + (c.ed ? '' : ' · about ' + m.kcal + ' kcal')}</small></span></label></li>`).join('');
 }
 function exFig(id, name) { return `<div class="fig-ex">${FP.figure(FP.EX_FIG[id] || 'walk', name)}</div>`; }
+function leadHTML(L) { return `<div class="row lead" style="align-items:center;flex-wrap:nowrap"><div class="fig-ex big">${FP.figure(L.mode, L.title)}</div><div><b>${esc(L.title)}</b><br><span>${esc(L.desc)}</span></div></div>`; }
 function sessionHTML(s) {
+  if (s.double) return `<div class="dbl"><p class="when">${S.profile && S.profile.twoOrder === 'gymAM' ? 'Morning · indoor' : 'Morning · outdoor'}</p>${sessionHTML(s.am)}</div><div class="dbl"><p class="when">${S.profile && S.profile.twoOrder === 'gymAM' ? 'Evening · outdoor' : 'Evening · indoor'}</p>${sessionHTML(s.pm)}</div>`;
   if (s.rest) return `<div class="row" style="align-items:center;flex-wrap:nowrap"><div class="fig-ex big">${FP.figure('walk', 'Walking')}</div><p style="margin:0"><b>${s.title}</b><br>${s.desc}</p></div>`;
   if (s.type === 'cardio') return `<div class="row" style="align-items:center;flex-wrap:nowrap"><div class="fig-ex big">${FP.figure(s.mode, s.title)}</div><div><p style="margin:0"><b>${esc(s.title)}</b> <span class="tag blue">${s.mode}</span></p><p style="margin:.3em 0">${esc(s.desc)}</p></div></div>${s.notes.map(n => `<div class="note blue">${esc(n)}</div>`).join('')}<p class="mute">Warm-up: ${s.warm}. Cool-down: ${s.cool}.</p>`;
-  return `<p><b>${esc(s.title)}</b>${s.rounds ? ` <span class="tag acc">${s.rounds} rounds</span>` : ''}</p><p class="mute">Warm-up: ${s.warm}</p>
+  return `<p><b>${esc(s.title)}</b>${s.rounds ? ` <span class="tag acc">${s.rounds} rounds</span>` : ''}</p><p class="mute">Warm-up: ${s.warm}</p>${s.lead ? leadHTML(s.lead) : ''}
     ${s.items.map(x => `<div class="ex">${exFig(x.id, x.name)}<div style="flex:1"><div class="row between"><b>${esc(x.name)}</b><span class="tag">${esc(x.dose)}</span></div><small>${esc(x.how)}</small></div></div>`).join('')}
     ${s.finisher ? `<p>${s.finisher}</p>` : ''}${s.tips.map(t => `<div class="note blue">${esc(t)}</div>`).join('')}<p class="mute">Cool-down: ${s.cool}</p>`;
 }
@@ -681,7 +690,7 @@ document.addEventListener('change', e => { const i = e.target.dataset && e.targe
 
 function extraHTML(c, l) {
   if (!c.extraMin) return '';
-  return `<div class="xcard"><div class="fig-ex">${FP.figure(c.cardioMet >= 6.5 ? 'run' : 'walk', 'Cardio')}</div><div style="flex:1"><b>Fat-burn cardio: ${c.extraMin} min</b><br><small>${c.cardioMet >= 8 ? 'Running, hard cycling or swimming' : c.cardioMet > 5 ? 'Jogging, cycling, swimming or stairs' : 'Brisk walk, cycling, swimming or stairs'}, at a pace where talking is a little hard. Split it into 2–3 blocks. Burns about ${c.extraKcal} kcal.</small>
+  return `<div class="xcard"><div class="fig-ex">${FP.figure(c.cardioMet >= 6.5 ? 'run' : 'walk', 'Cardio')}</div><div style="flex:1"><b>Fat-burn cardio: ${c.extraMin} min</b><br><small>${c.cardioMet >= 8 ? 'Running, hard cycling or swimming' : c.cardioMet > 5 ? 'Jogging, cycling, swimming or stairs' : 'Brisk walk, cycling, swimming or stairs'}, at a pace where talking is a little hard. Split it into 2–3 blocks. Burns about ${c.cardioKcal} kcal.</small>
     <label class="check" style="margin-top:8px"><input type="checkbox" id="xDone" ${l.extra ? 'checked' : ''}><span>Done today</span></label></div></div>`;
 }
 function vToday() {
@@ -706,6 +715,7 @@ function vToday() {
       ${ring((l.sleep || 0) / 8, 'Sleep', l.sleep ? l.sleep + 'h' : '–', 'goal 7–9h', COL.sleep)}
     </div>
   </section>
+  ${S.challenge && S.challenge.start && isToday ? (() => { const ch = S.challenge, st = hardStatus(ch), T = HARD[ch.type], dd = (ch.days || {})[keyOf()] || {}, n = T.tasks.filter(([id]) => dd[id]).length; return hardDay(ch, keyOf()) >= 1 ? `<a href="#hard" class="card hlink"><b>${T.name} · Day ${st.n}</b><span>${st.missed ? 'Missed a day: tap to restart' : n + ' of ' + T.tasks.length + ' tasks done today'}</span></a>` : ''; })() : ''}
   ${c.notes.length && isToday ? `<details class="card notes"><summary><b>Notes on your plan</b> <span class="mute">(${c.notes.length})</span></summary>${c.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}</details>` : ''}
   <div class="g2" style="margin-top:18px">
     <div class="card"><div class="row between"><h2>Meals</h2><a href="#diet" class="mute">Full week</a></div><ul class="list">${mealsHTML(p, c, di, k)}</ul></div>
@@ -714,7 +724,8 @@ function vToday() {
   <div class="g2" style="margin-top:18px">
     <div class="card"><div class="row between"><h2>Workout</h2><a href="#workout" class="mute">Full week</a></div>
       ${sessionHTML(sess)}
-      <label class="check" style="margin-top:10px"><input type="checkbox" id="woDone" ${l.wo ? 'checked' : ''}><span><b>${sess.rest ? 'I did my recovery walk' : 'Workout done'}</b></span></label>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="woDone" ${l.wo ? 'checked' : ''}><span><b>${sess.rest ? 'I did my recovery walk' : sess.double ? 'Morning workout done' : 'Workout done'}</b></span></label>
+      ${sess.double ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="wo2Done" ${l.wo2 ? 'checked' : ''}><span><b>Evening workout done</b></span></label>` : ''}
       ${extraHTML(c, l)}
     </div>
     <div class="card"><h2>Daily log</h2>
@@ -835,7 +846,7 @@ function vWorkout() {
   const gear = [0, 1, 2, 3].filter(i => i <= p.fitBudget).flatMap(i => FP.GEAR[i]);
   const safety = c.conds.flatMap(x => x.exercise || []);
   const done = (() => { const m = new Date(); m.setDate(m.getDate() - today); let n = 0; for (let i = 0; i < 7; i++) { const d = new Date(m); d.setDate(m.getDate() + i); if ((S.logs[keyOf(d)] || {}).wo && !wk.days[i].rest) n++; } return n; })();
-  return `<h1>Your workout week</h1><p class="mute">${lvlName} · ${p.days} sessions × ${p.minutes} min · Week ${weekNo()} · ${done} of ${p.days} done this week</p>
+  return `<h1>Your workout week</h1><p class="mute">${lvlName} · ${p.twoADay ? p.days + ' days × 2 sessions of 45 min' : p.days + ' sessions × ' + p.minutes + ' min'} · Week ${weekNo()} · ${done} of ${p.days} done this week</p>
   ${wk.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}
   ${c.extraMin ? `<div class="card" style="margin-top:12px">${extraHTML(c, S.logs[keyOf()] || {})}<p class="mute" style="margin:8px 0 0">Every day, including rest days. In week 1 do half of it, in week 2 three-quarters, then the full amount. Running or hard cycling burns about twice as much per minute as brisk walking.</p></div>` : ''}
   ${wk.novice ? `<div class="note blue">New to working out? Each move below has a how-to line. Start slow, stop if anything hurts sharply, and aim for consistency over intensity. ${weekNo() >= 4 ? 'You’ve moved up to a beginner bodyweight circuit.' : 'From week 4 the plan steps up automatically.'}</div>` : ''}
@@ -1093,6 +1104,73 @@ document.addEventListener('click', e => {
   }
 });
 
+// ---------- 75 Hard challenge ----------
+const HARD = {
+  hard: { name: '75 Hard', tasks: [['w1', 'Workout 1: 45 minutes'], ['w2', 'Workout 2: 45 minutes'], ['out', 'One of the workouts was outdoors'], ['diet', 'Followed my diet: no cheat meals, no alcohol'], ['water', 'Drank 1 gallon (3.8 L) of water'], ['read', 'Read 10 pages of a non-fiction book'], ['photo', 'Took a progress photo']],
+    rules: ['Two 45-minute workouts every day; one must be outdoors, whatever the weather.', 'Follow a diet of your choice (your FitPath plan works). No cheat meals and no alcohol.', 'Drink a gallon (about 3.8 L) of water.', 'Read 10 pages of a non-fiction, self-improvement book (audiobooks don’t count).', 'Take a progress photo every day.', 'Miss anything, even once, and you start again from Day 1.'] },
+  soft: { name: '75 Soft', tasks: [['w1', 'Workout: 45 minutes (one active-recovery day a week is fine)'], ['diet', 'Ate well; alcohol only on social occasions'], ['water', 'Drank 3 L of water'], ['read', 'Read 10 pages of any book']],
+    rules: ['One 45-minute workout a day, with one active-recovery day each week.', 'Eat well and limit alcohol to social occasions.', 'Drink 3 litres of water.', 'Read 10 pages of any book.', 'A gentler version to build the habit before trying 75 Hard.'] }
+};
+const hardDay = (ch, k) => Math.floor((parseKey(k) - parseKey(ch.start)) / 864e5) + 1;
+const dayDone = (ch, k) => { const d = (ch.days || {})[k] || {}; return HARD[ch.type].tasks.every(([id]) => d[id]); };
+function hardStatus(ch) {
+  const today = keyOf(), n = Math.min(75, hardDay(ch, today));
+  let missed = null;
+  for (let i = 1; i < n; i++) { const d = new Date(parseKey(ch.start)); d.setDate(d.getDate() + i - 1); if (!dayDone(ch, keyOf(d))) { missed = i; break; } }
+  let doneCount = 0; for (let i = 1; i <= n; i++) { const d = new Date(parseKey(ch.start)); d.setDate(d.getDate() + i - 1); if (dayDone(ch, keyOf(d))) doneCount++; }
+  return { n, missed, doneCount, finished: hardDay(ch, today) > 75 && !missed };
+}
+function vHard() {
+  const p = S.profile, c = plan(), ch = S.challenge;
+  const caution = c.ed ? '<div class="note">Strict all-or-nothing challenges can make eating-disorder recovery harder. If you try one, choose 75 Soft and talk to your care team first.</div>'
+    : c.conds.some(x => ['heart', 'ckd', 'preg', 'htn', 't1d'].includes(x.id)) ? '<div class="note">With your health profile, check with your doctor before two daily workouts or a gallon of water a day (kidney and heart conditions often need a fluid limit).</div>' : '';
+  if (!ch || !ch.start) {
+    return `<h1>75 Hard challenge</h1><p class="mute">A 75-day mental-toughness programme created by Andy Frisella. Every day, complete every task. Miss one and you start over.</p>${caution}
+    <div class="g2" style="margin-top:14px">${['hard', 'soft'].map(t => `<div class="card"><h2>${HARD[t].name}</h2><ul class="list">${HARD[t].rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+      <form class="hstart" data-type="${t}"><label class="f" for="hs_${t}">Start date</label><div class="row"><input type="date" id="hs_${t}" value="${keyOf()}" min="${keyOf()}" style="max-width:200px"><button class="btn ${t === 'hard' && !c.ed ? 'pri' : ''}">Start ${HARD[t].name}</button></div></form></div>`).join('')}</div>
+    <p class="mute" style="margin-top:14px">Tip: switch your workouts to “Train twice a day” in Profile → Exercise; FitPath then plans one outdoor and one indoor session for you.</p>`;
+  }
+  const T = HARD[ch.type], st = hardStatus(ch), today = keyOf();
+  const notStarted = hardDay(ch, today) < 1;
+  const d = (ch.days || {})[today] || {}, doneToday = T.tasks.filter(([id]) => d[id]).length;
+  const cells = Array.from({ length: 75 }, (_, i) => { const dt = new Date(parseKey(ch.start)); dt.setDate(dt.getDate() + i); const k = keyOf(dt); const cls = k > today ? 'fut' : k === today ? (dayDone(ch, k) ? 'ok now' : 'now') : dayDone(ch, k) ? 'ok' : 'miss'; return `<i class="${cls}" title="Day ${i + 1}: ${fmtDate(k)}">${i + 1}</i>`; }).join('');
+  return `<section class="hero2"><div class="h2top"><div><p class="eyebrow">${T.name} · started ${fmtDate(ch.start)}${ch.restarts ? ` · ${ch.restarts} restart${ch.restarts > 1 ? 's' : ''}` : ''}</p>
+    <h1>${notStarted ? 'Starts ' + fmtDate(ch.start) : st.finished ? '75 days complete!' : 'Day ' + st.n + ' of 75'}</h1><p class="h2sub">${st.missed ? `You missed Day ${st.missed}. The rule is to start again from Day 1.` : notStarted ? 'Get ready: plan your workouts, buy a big water bottle and pick your book.' : doneToday === T.tasks.length ? 'Today is done. Same again tomorrow.' : `${T.tasks.length - doneToday} task${T.tasks.length - doneToday > 1 ? 's' : ''} left today.`}</p></div></div>
+    <div class="h2rings" style="grid-template-columns:repeat(3,minmax(0,1fr))">${ring(st.doneCount / 75, 'Days complete', st.doneCount, 'of 75', '#ffb067', 'big')}${ring(doneToday / T.tasks.length, 'Today', doneToday, 'of ' + T.tasks.length, '#20b26b')}${ring(Math.min(1, (st.n - 1) / 74), 'Journey', Math.max(0, Math.round((st.n - 1) / 74 * 100)) + '%', '', '#4c8dff')}</div></section>
+  ${caution}
+  ${st.missed ? `<div class="card" style="margin-top:18px;border-color:#e2553b"><h2>Missed Day ${st.missed}</h2><p>75 ${ch.type === 'hard' ? 'Hard' : 'Soft'} has one rule above all: miss anything and start over. You did ${st.missed - 1} full day${st.missed - 1 === 1 ? '' : 's'}; that discipline is still yours.</p><div class="row"><button class="btn pri" data-act="hrestart">Restart from Day 1 today</button><button class="btn" data-act="hfix">I did complete it; let me tick it</button></div></div>` : ''}
+  <div class="g2" style="margin-top:18px;align-items:start">
+    <div class="card"><h2>${notStarted ? 'Your daily tasks' : 'Today’s tasks'}</h2><ul class="list">${T.tasks.map(([id, t]) => `<li><label class="check ${d[id] ? 'done' : ''}"><input type="checkbox" data-hard="${id}" ${d[id] ? 'checked' : ''} ${notStarted ? 'disabled' : ''}><span class="t">${esc(t)}</span></label></li>`).join('')}</ul>
+      ${ch.type === 'hard' ? `<p class="mute" style="margin-top:10px">Your FitPath workout ${p.twoADay ? 'already plans one outdoor and one indoor session each training day' : 'plan has one session a day. Turn on “Train twice a day” in Profile → Exercise for 75 Hard'}. On FitPath rest days, make both workouts easy: a brisk walk outdoors and stretching or yoga indoors.</p>` : ''}</div>
+    <div class="card"><h2>75-day map</h2><div class="hgrid">${cells}</div><div class="row mute" style="font-size:13px;margin-top:10px"><span><i class="hk ok"></i> complete</span><span><i class="hk miss"></i> missed</span><span><i class="hk now"></i> today</span></div></div>
+  </div>
+  <div class="grid" style="margin-top:18px">
+    <div class="card"><h3>Rules</h3><ul class="list">${T.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>
+    <div class="card"><h3>Tips that help</h3><ul class="list"><li>Do the outdoor workout first thing; the day only gets busier.</li><li>Carry a 1 L bottle and finish it ${ch.type === 'hard' ? '4' : '3'} times; stop drinking about 2 hours before bed.</li><li>Read at the same time daily, for example with morning tea.</li><li>Prep tomorrow’s food tonight so there’s never a reason to cheat.</li><li>Take the photo in the same spot and light each day.</li></ul></div>
+    <div class="card"><h3>Challenge settings</h3><p class="mute">Switching or quitting keeps your FitPath plan and logs.</p><div class="row"><button class="btn" data-act="hswitch">Switch to ${ch.type === 'hard' ? '75 Soft' : '75 Hard'}</button><button class="btn ghost" data-act="hquit">Quit challenge</button></div></div>
+  </div>`;
+}
+document.addEventListener('submit', e => {
+  const f = e.target.closest('.hstart'); if (!f) return; e.preventDefault();
+  const t = f.dataset.type, st = $('#hs_' + t).value || keyOf();
+  S.challenge = { type: t, start: st < keyOf() ? keyOf() : st, days: {}, restarts: 0 }; save(); render(); toast(HARD[t].name + ' started');
+});
+document.addEventListener('change', e => {
+  const id = e.target.dataset && e.target.dataset.hard; if (!id || !S.challenge) return;
+  const ch = S.challenge, k = ch.fixKey || keyOf(); ch.days = ch.days || {}; ch.days[k] = ch.days[k] || {}; ch.days[k][id] = e.target.checked;
+  if (ch.fixKey && dayDone(ch, k)) { delete ch.fixKey; toast('Day updated'); }
+  save(); const y = window.scrollY; render(); window.scrollTo(0, y);
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || !S.challenge) return;
+  const a = b.dataset.act, ch = S.challenge;
+  if (a === 'hrestart') { ch.start = keyOf(); ch.days = {}; ch.restarts = (ch.restarts || 0) + 1; delete ch.fixKey; save(); render(); toast('Day 1. Let’s go.'); }
+  if (a === 'hfix') { const st = hardStatus(ch); const d = new Date(parseKey(ch.start)); d.setDate(d.getDate() + st.missed - 1); const k = keyOf(d); ch.days = ch.days || {}; ch.days[k] = Object.fromEntries(HARD[ch.type].tasks.map(([id]) => [id, true])); save(); render(); toast('Day ' + st.missed + ' marked complete'); }
+  if (a === 'hswitch') { ch.type = ch.type === 'hard' ? 'soft' : 'hard'; save(); render(); }
+  if (a === 'hquit') modal(`<h2>Quit the challenge?</h2><p>Your progress in the challenge will be cleared. Your FitPath plan and logs stay.</p><div class="row between"><button class="btn" data-act="close">Keep going</button><button class="btn pri" data-act="hquitok">Quit</button></div>`);
+  if (a === 'hquitok') { S.challenge = null; closeModal(); save(); render(); }
+});
+
 // ---------- progress ----------
 function weeklyInsight(c) {
   if (c.ed) return 'Keep logging meals, sleep, energy and movement. Notice how regular meals change your energy.';
@@ -1182,7 +1260,7 @@ function vMe() {
     ['Food & lifestyle', `${esc(p.country)}${p.area ? ', ' + esc(p.area) : ''}; ${esc(FP.DIETS.find(x => x[0] === p.diet)[1])}${(p.avoid || []).length ? ', no ' + esc(p.avoid.join(', ')) : ''}; ${p.meals} meal${p.meals > 1 ? 's' : ''}; ${p.foodBudget} budget${p.ayur && FP.DOSHA[p.dosha] ? '; Ayurveda (' + FP.DOSHA[p.dosha].name + ')' : ''}`, 2],
     ['What you eat now', hb ? 'Added' : 'Not added yet', 3],
     ['Skin & hair', esc([...(p.skin || []).map(k => FP.SKIN[k].name), ...(p.hair || []).map(k => FP.HAIR[k].name)].join(', ') || 'No concerns'), 4],
-    ['Exercise', `${esc(p.abilities.join(', '))}; ${p.days} × ${p.minutes} min; access: ${esc(p.access.join(', ') || 'none')}`, 5]
+    ['Exercise', `${esc(p.abilities.join(', '))}; ${p.days} × ${p.twoADay ? '2 × 45' : p.minutes} min${p.twoADay ? ' (twice a day)' : ''}; access: ${esc(p.access.join(', ') || 'none')}`, 5]
   ];
   return `<h1>Profile</h1>
   <div class="card"><table class="stack"><thead><tr><th>Section</th><th>Details</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="n"><button class="btn sm" data-act="edit" data-step="${r[2]}">Edit</button></td></tr>`).join('')}</tbody></table>
