@@ -5,8 +5,11 @@
 
   C.init = async () => {
     try {
-      const r = await fetch('api/config', { cache: 'no-store' });
-      const cfg = r.ok ? await r.json() : null;
+      // Vercel deployments serve /api/config; GitHub Pages uses config.js (no AI features there).
+      let cfg = null;
+      try { const r = await fetch('api/config', { cache: 'no-store' }); if (r.ok && /json/.test(r.headers.get('content-type') || '')) cfg = await r.json(); } catch (e) {}
+      const local = window.FITPATH_CONFIG || {};
+      if (!(cfg && cfg.supabaseUrl) && local.supabaseUrl && local.supabaseAnonKey) cfg = { supabaseUrl: local.supabaseUrl, supabaseAnonKey: local.supabaseAnonKey, googleEnabled: !!local.googleLogin, aiEnabled: false };
       if (!cfg || !cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase) return false;
       C.client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -61,6 +64,12 @@
   }
   C.coach = (context, history, question) => api('/api/coach', { context, history, question }).then(j => j.text);
   C.readReport = files => api('/api/read-report', { files }).then(j => j.result);
-  C.deleteAccount = () => api('/api/delete-account', {});
+  // With a server, delete the whole account; on GitHub Pages delete the person's data row (RLS allows only their own).
+  C.deleteAccount = () => api('/api/delete-account', {}).catch(async e => {
+    if (!/^http_(404|405)$/.test(e.code || '') && e.code !== 'not_configured') throw e;
+    const { error } = await C.client.from('user_state').delete().eq('user_id', C.user.id);
+    if (error) throw error;
+    return { ok: true, dataOnly: true };
+  });
   C.foodPhoto = (file, country) => api('/api/food-photo', { file, country }).then(j => j.result);
 })();

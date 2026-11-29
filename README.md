@@ -29,9 +29,19 @@ The Claude API key and the Supabase service key live only in Vercel's environmen
 
 If `/api/config` isn't set up (for example when you open `index.html` straight from disk), the app still works in on-device mode without sign-in, sync or AI.
 
+## Save data on GitHub Pages (no Vercel needed)
+
+Like the i-Trace site, FitPath can save each person's data straight from GitHub Pages to Supabase:
+
+1. Do **Supabase steps 1–2** below (create the project, run `supabase/schema.sql`).
+2. In **Authentication → URL Configuration**, set Site URL to `https://vipullpatil.github.io/fitpath/` and add the same address to Redirect URLs.
+3. Copy the **Project URL** and the **anon / publishable** key into `config.js`, then push.
+
+Users then sign in with an emailed link and their profile, plan, logs, reports and challenge sync across devices. Each person can only read and write their own row. The AI coach, report reading and meal-photo estimates still need the Vercel setup (they use your Claude API key on a server). On GitHub Pages, "Delete account" deletes the person's data; remove the login itself in Supabase → Authentication → Users if they ask.
+
 ---
 
-## Set it up (about 30 minutes)
+## Set it up with AI features (about 30 minutes)
 
 ### 1. Supabase (database and sign-in)
 1. Create a free project at <https://supabase.com>.

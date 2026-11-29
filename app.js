@@ -136,6 +136,7 @@ const sv = str => str.replace(/<([a-z]+)([^>]*?)(\/?)>/gi, (m, tag, attrs, sl) =
 // ---------- sign in (hosted) ----------
 function vSignIn() {
   return `<section class="hero"><div>
+    <p class="kick">Diet · Workout · Tracking · Coach</p>
     <h1>A dietitian’s meal plan and a trainer’s workout, built around you</h1>
     <p>Sign in to get your personal diet, workouts, daily tracker, medical-report reader and coach. Your data is private to your account and syncs across your devices.</p>
     <div class="card" style="margin-top:16px">
@@ -146,6 +147,7 @@ function vSignIn() {
       <p class="mute" style="margin-top:10px">No password needed. By continuing you agree to the <a href="privacy.html">privacy notice</a>.</p>
     </div>
   </div>${heroPic()}</section>
+  <div class="showcase">${[['bench', 'Bench press', 'dbbench'], ['squat', 'Squat', 'gobsquat'], ['run', 'Running', ''], ['skip', 'Skipping', ''], ['pulldown', 'Lat pulldown', 'latpd'], ['lunge', 'Lunge', 'lunge']].map(([f, n, id]) => `<div><span>${FP.figure(f, n, id)}</span><b>${n}</b></div>`).join('')}</div>
   <p class="foot">FitPath gives general wellness guidance, not medical advice. If you have a health condition, take medicines or are pregnant, check with your doctor before changing your diet or exercise.</p>`;
 }
 document.addEventListener('submit', async e => {
@@ -181,6 +183,7 @@ function heroSVG() {
 const heroPic = () => sv(heroSVG());
 function vWelcome() {
   return `<section class="hero"><div>
+    <p class="kick">Diet · Workout · Tracking · Coach</p>
     <h1>A dietitian’s meal plan and a trainer’s workout, built around you</h1>
     <p>Tell FitPath about your body, health conditions, food habits, country, budget and what exercise you can do. You get a daily diet, a weekly workout and a tracker that keeps you honest, plus a coach you can ask anything.</p>
     <div class="row" style="margin-top:14px"><a class="btn pri" href="#setup" style="text-decoration:none;display:inline-flex;align-items:center">${dbRef ? 'Continue with my account' : 'Sign up and start'}</a>
@@ -192,6 +195,7 @@ function vWelcome() {
     <div><h3>Health-aware</h3><p class="mute">Diabetes, BP, thyroid, PCOS, joint pain and more adjust food choices, intensity and exercise swaps, with clear warning signs.</p></div>
     <div><h3>Daily tracking</h3><p class="mute">Log weight, water, steps, sleep, meals and workouts. See your trend and get weekly adjustments.</p></div>
   </div>
+  <div class="showcase">${[['bench', 'Bench press', 'dbbench'], ['squat', 'Squat', 'gobsquat'], ['run', 'Running', ''], ['skip', 'Skipping', ''], ['pulldown', 'Lat pulldown', 'latpd'], ['lunge', 'Lunge', 'lunge']].map(([f, n, id]) => `<div><span>${FP.figure(f, n, id)}</span><b>${n}</b></div>`).join('')}</div>
   <p class="foot">FitPath gives general wellness guidance, not medical advice. If you have a health condition, take medicines or are pregnant, check with your doctor before changing your diet or exercise.</p>`;
 }
 
@@ -939,28 +943,55 @@ function vGlow() {
 }
 
 // ---------- workout ----------
+let wkSel = null;
+function exCards(items) {
+  return `<div class="exgrid">${items.map((x, i) => `<article class="excard"><button type="button" class="vis" data-act="figzoom" data-id="${x.id}" aria-label="Show ${esc(x.name)} larger">${mediaEl(x.id, x.name, 'media') || FP.figure(FP.EX_FIG[x.id] || 'walk', x.name, x.id)}${FP.muscleMap(x.id)}</button>
+    <div class="bd"><div class="row between"><span class="num">${String(i + 1).padStart(2, '0')}</span><span class="tag acc">${esc(x.dose)}</span></div><h4>${esc(x.name)}</h4><small>${esc(x.how)}</small>${worksHTML(x.id)}</div></article>`).join('')}</div>`;
+}
+function sessBlock(s, when) {
+  const pill = when ? `<span class="whenpill">${when}</span>` : '';
+  if (s.rest) return `<div class="sessbox"><div class="row between"><h3 style="margin:0">${esc(s.title)}</h3>${pill}</div>${leadHTML({ mode: 'walk', title: 'Easy walk', desc: s.desc })}</div>`;
+  if (s.type === 'cardio') return `<div class="sessbox"><div class="row between"><h3 style="margin:0">${esc(s.title)}</h3><span class="row" style="gap:6px">${pill}<span class="tag blue">${esc(s.mode)}</span></span></div>${leadHTML({ mode: s.mode, title: s.title, desc: s.desc })}${s.notes.map(n => `<div class="note blue">${esc(n)}</div>`).join('')}<p class="mute">Warm-up: ${s.warm}. Cool-down: ${s.cool}.</p></div>`;
+  return `<div class="sessbox"><div class="row between"><h3 style="margin:0">${esc(s.title)}</h3><span class="row" style="gap:6px">${pill}${s.rounds ? `<span class="tag acc">${s.rounds} rounds</span>` : ''}</span></div>
+    <p class="mute" style="margin-top:8px">Warm-up: ${s.warm}</p>${s.lead ? leadHTML(s.lead) : ''}${exCards(s.items)}
+    ${s.finisher ? `<p style="margin-top:12px"><b>${esc(s.finisher)}</b></p>` : ''}${(s.tips || []).map(t => `<div class="note blue">${esc(t)}</div>`).join('')}<p class="mute">Cool-down: ${s.cool}</p></div>`;
+}
+const dayFig = s => s.rest ? 'walk' : s.double ? (FP.EX_FIG[(s.pm.items[0] || {}).id] || 'squat') : s.type === 'cardio' ? s.mode : (FP.EX_FIG[(s.items[0] || {}).id] || 'squat');
 function vWorkout() {
-  const p = S.profile, wk = FP.week(p, weekNo()), B = FP.blocked(p), today = dayIdx();
-  const c = plan();
-  const lvlName = { novice: 'Foundations (new to exercise)', beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' }[wk.lvl];
+  const p = S.profile, wk = FP.week(p, weekNo()), B = FP.blocked(p), today = dayIdx(), c = plan();
+  if (wkSel == null) wkSel = today;
+  const lvlName = { novice: 'Foundations', beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' }[wk.lvl];
   const gear = [0, 1, 2, 3].filter(i => i <= p.fitBudget).flatMap(i => FP.GEAR[i]);
   const safety = c.conds.flatMap(x => x.exercise || []);
-  const done = (() => { const m = new Date(); m.setDate(m.getDate() - today); let n = 0; for (let i = 0; i < 7; i++) { const d = new Date(m); d.setDate(m.getDate() + i); if ((S.logs[keyOf(d)] || {}).wo && !wk.days[i].rest) n++; } return n; })();
-  return `<h1>Your workout week</h1><p class="mute">${lvlName} · ${p.twoADay ? p.days + ' days × 2 sessions of 45 min' : p.days + ' sessions × ' + p.minutes + ' min'} · Week ${weekNo()} · ${done} of ${p.days} done this week</p>
+  const mon = new Date(); mon.setDate(mon.getDate() - today);
+  const dk = i => { const d = new Date(mon); d.setDate(mon.getDate() + i); return keyOf(d); };
+  const trainDays = wk.days.filter(d => !d.rest).length;
+  const doneDays = wk.days.filter((d, i) => !d.rest && dk(i) <= keyOf() && dayStatus(p, c, dk(i)).items.filter(x => x[2] === 'move').every(x => x[1])).length;
+  const minsWeek = trainDays * (p.twoADay ? 90 : p.minutes) + (c.extraMin || 0) * 7;
+  const kcalWeek = Math.round((trainDays * (p.twoADay ? 45 : p.minutes) * 5 * 3.5 * p.weight / 200) + (c.twoKcal || 0) * 7 + (c.cardioKcal || 0) * 7);
+  const sel = wk.days[wkSel];
+  return `<section class="hero2 wkhero"><div class="h2top"><div><p class="eyebrow">Training week · Week ${weekNo()} · ${lvlName}</p><h1>Your workout week</h1>
+    <p class="h2sub">${p.twoADay ? trainDays + ' days × 2 sessions of 45 min (outdoor + indoor)' : trainDays + ' sessions × ' + p.minutes + ' min'}${c.extraMin ? ` + ${c.extraMin} min fat-burn cardio daily` : ''}. Tap a day to see its exercises.</p></div></div>
+    <div class="h2rings">${ring(doneDays / Math.max(1, trainDays), 'Week done', doneDays, 'of ' + trainDays + ' days', '#ffb067', 'big')}${ring(1, 'Training time', Math.round(minsWeek / 6) / 10 + 'h', 'per week', '#4c8dff')}${ring(Math.min(1, kcalWeek / 7000), 'Burn', n0(kcalWeek), 'kcal / week', '#ff6a2b')}${ring((7 - trainDays) / 7, 'Recovery', 7 - trainDays, 'rest days', '#20b26b')}</div></section>
   ${wk.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}
-  ${c.extraMin ? `<div class="card" style="margin-top:12px">${extraHTML(c, S.logs[keyOf()] || {})}<p class="mute" style="margin:8px 0 0">Every day, including rest days. In week 1 do half of it, in week 2 three-quarters, then the full amount. Running or hard cycling burns about twice as much per minute as brisk walking.</p></div>` : ''}
-  ${wk.novice ? `<div class="note blue">New to working out? Each move below has a how-to line. Start slow, stop if anything hurts sharply, and aim for consistency over intensity. ${weekNo() >= 4 ? 'You’ve moved up to a beginner bodyweight circuit.' : 'From week 4 the plan steps up automatically.'}</div>` : ''}
-  <div style="margin-top:14px">${wk.days.map((s, i) => `<details class="sess" ${i === today ? 'open' : ''}><summary><span class="dname">${FP.WEEKDAYS[i]}</span><span style="flex:1"><b>${esc(s.title)}</b>${i === today ? ' <span class="tag acc">today</span>' : ''}</span><span class="tag ${s.rest ? '' : s.type === 'cardio' ? 'blue' : 'acc'}">${s.rest ? 'rest' : s.type}</span></summary><div style="padding-bottom:14px">${sessionHTML(s)}</div></details>`).join('')}</div>
-  <div class="grid" style="margin-top:20px">
-    <div class="card"><h3>How to progress</h3><ul class="list">
+  ${wk.novice ? `<div class="note blue">New to working out? Tap any animation to see it large with the muscles it works. Start slow, stop if anything hurts sharply. ${weekNo() >= 4 ? 'You’ve moved up to a beginner bodyweight circuit.' : 'From week 4 the plan steps up automatically.'}</div>` : ''}
+  <div class="wkstrip" role="group" aria-label="Days of the week">${wk.days.map((s, i) => { const ds = dk(i) <= keyOf() ? dayStatus(p, c, dk(i)) : null; const ok = ds && ds.items.filter(x => x[2] === 'move').every(x => x[1]);
+    return `<button type="button" class="wkday ${i === today ? 'today' : ''}" data-act="wksel" data-d="${i}" aria-pressed="${i === wkSel}"><span class="dn"><span>${FP.WEEKDAYS[i]}${i === today ? ' · today' : ''}</span></span>${ok ? '<span class="ok" aria-label="done">✓</span>' : ''}<span class="dfig">${FP.figure(dayFig(s), s.title)}</span><b>${esc(s.rest ? 'Rest & walk' : s.double ? 'Outdoor + gym' : s.title.replace(/ · .*/, ''))}</b><span class="ty">${s.rest ? 'Recovery' : s.double ? '2 × 45 min' : s.type === 'cardio' ? 'Cardio' : 'Strength'}</span></button>`; }).join('')}</div>
+  <div style="margin-top:6px"><p class="kick" style="margin:18px 0 0">${FP.WEEKDAYS[wkSel]}${wkSel === today ? ' · today' : ''}</p><h2 style="margin:.2em 0 0">${esc(sel.title)}</h2>
+    ${sel.double ? sessBlock(sel.am, p.twoOrder === 'gymAM' ? 'Morning · indoor' : 'Morning · outdoor') + sessBlock(sel.pm, p.twoOrder === 'gymAM' ? 'Evening · outdoor' : 'Evening · indoor') : sessBlock(sel)}
+    ${c.extraMin ? `<div class="sessbox">${extraHTML(c, S.logs[dk(wkSel)] || {})}<p class="mute" style="margin:8px 0 0">Every day, including rest days. Week 1: half of it; week 2: three-quarters; then the full amount.</p></div>` : ''}
+    <p style="margin-top:14px"><a class="btn pri" href="#track" style="text-decoration:none;display:inline-flex">Mark today’s workout done</a></p></div>
+  <div class="grid infocards" style="margin-top:22px">
+    <div class="card"><h3><i>↗</i>How to progress</h3><ul class="list">
       <li>Strength: when you hit the top of the rep range on every set, add a little weight or a harder variation.</li>
       <li>Cardio: add no more than about 10% extra time each week.</li>
       <li>Walk to your step target every day; it matters as much as the workouts.</li>
       <li>Sleep 7–9 hours. Poor sleep raises hunger and slows recovery.</li></ul></div>
-    <div class="card"><h3>Gear for your budget</h3><ul class="list">${gear.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>
-    ${safety.length || B.size ? `<div class="card"><h3>Safety for your health</h3><ul class="list">${safety.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>` : ''}
+    <div class="card"><h3><i>◆</i>Gear for your budget</h3><ul class="list">${gear.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>
+    ${safety.length || B.size ? `<div class="card"><h3><i>+</i>Safety for your health</h3><ul class="list">${safety.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>` : ''}
   </div>`;
 }
+document.addEventListener('click', e => { const b = e.target.closest('[data-act="wksel"]'); if (!b) return; wkSel = +b.dataset.d; const y = window.scrollY; render(); window.scrollTo(0, y); });
 
 // ---------- health & coach ----------
 function md(t) {
