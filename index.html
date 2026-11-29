@@ -265,6 +265,25 @@ main>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
 .showcase span{display:block;aspect-ratio:1;border-radius:12px;background:light-dark(#efede7,#161c22)}.showcase svg{width:100%;height:100%}
 .showcase b{display:block;margin-top:8px;font-size:13px}
 .feat div{border-top-color:var(--acc)}
+
+/* photo backgrounds (dark overlay keeps text readable; gradient shows if a photo can't load) */
+.hero2.photo{background:linear-gradient(100deg,rgb(7 9 12/.92) 0%,rgb(7 9 12/.7) 45%,rgb(7 9 12/.45) 100%),radial-gradient(120% 140% at 100% 0%,rgb(255 106 43/.3) 0%,transparent 45%),var(--img) center/cover no-repeat,linear-gradient(135deg,#0b0e12,#141a20 60%,#0e1216)}
+.pban{position:relative;overflow:hidden;border-radius:24px;padding:clamp(22px,3.4vw,40px);margin-bottom:18px;color:#f5f5f2;min-height:190px;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid rgb(255 255 255/.08);
+  background:linear-gradient(100deg,rgb(7 9 12/.9) 0%,rgb(7 9 12/.62) 50%,rgb(7 9 12/.3) 100%),var(--img) center/cover no-repeat,linear-gradient(135deg,#0b0e12,#1b2128)}
+.pban h1{color:#fff;margin:.1em 0 .2em}.pban .mute,.pban p{color:#d3d8dd}.pban .eyebrow{color:#ffb38a}
+.pban input[type=date]{background:rgb(255 255 255/.1);color:#fff;border-color:rgb(255 255 255/.25);color-scheme:dark}
+.pban .btn{background:rgb(255 255 255/.1);color:#fff;border-color:rgb(255 255 255/.25)}
+.photohero{position:relative;border-radius:28px;padding:clamp(22px,4vw,48px);color:#f5f5f2;overflow:hidden;border:1px solid rgb(255 255 255/.08);
+  background:linear-gradient(100deg,rgb(7 9 12/.93) 0%,rgb(7 9 12/.75) 48%,rgb(7 9 12/.35) 100%),var(--img) center/cover no-repeat,linear-gradient(135deg,#0b0e12,#1b2128)}
+.photohero h1{color:#fff}.photohero p{color:#d3d8dd}.photohero .mute{color:#c9ced3}.photohero .kick{color:#ffb38a}
+.photohero .card{background:rgb(15 19 24/.72);color:#e9eef2;border-color:rgb(255 255 255/.12)}
+.photohero .card .mute,.photohero .card label{color:#c9ced3}
+.photohero .card input{background:rgb(255 255 255/.08);color:#fff;border-color:rgb(255 255 255/.25)}
+.photohero svg{filter:drop-shadow(0 20px 40px rgb(0 0 0/.45))}
+.feat .ptile{position:relative;border-top:0;border-radius:20px;overflow:hidden;padding:120px 18px 18px;color:#f5f5f2;min-height:250px;display:flex;flex-direction:column;justify-content:flex-end;
+  background:linear-gradient(180deg,rgb(7 9 12/.05) 0%,rgb(7 9 12/.55) 45%,rgb(7 9 12/.92) 100%),var(--img) center/cover no-repeat,linear-gradient(135deg,#1b2128,#0b0e12);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.feat .ptile:hover{transform:translateY(-5px);box-shadow:var(--glow)}
+.feat .ptile h3{color:#fff}.feat .ptile .mute{color:#d3d8dd}
 /* workout page */
 .wkhero .h2rings{grid-template-columns:1.2fr repeat(3,minmax(0,1fr))}
 @media(max-width:760px){.wkhero .h2rings{grid-template-columns:repeat(2,minmax(0,1fr))}}

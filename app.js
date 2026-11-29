@@ -133,9 +133,14 @@ const sv = str => str.replace(/<([a-z]+)([^>]*?)(\/?)>/gi, (m, tag, attrs, sl) =
   const rest = attrs.replace(/\s(fill|stroke|stop-color)="(var\([^"]+\))"/g, (_, k, v) => { st.push(k + ':' + v); return ''; });
   return st.length ? `<${tag}${rest} style="${st.join(';')}"${sl}>` : m;
 });
+// ---------- photos (Unsplash License; credited in privacy.html). If a photo can't load, the gradient behind it shows. ----------
+const U = id => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1800&q=70`;
+const PHOTO = { gym: U('1647828150413-1717ace5bac2'), weights: U('1584827386894-fc939dad6078'), run: U('1758922769578-68c5ba000d87'), thali: U('1711153419402-336ee48f2138'), bowl: U('1614648692330-eb129aeb6880') };
+const bgv = k => `--img:url('${PHOTO[k]}')`;
+const banner = (k, inner) => `<section class="pban" style="${bgv(k)}">${inner}</section>`;
 // ---------- sign in (hosted) ----------
 function vSignIn() {
-  return `<section class="hero"><div>
+  return `<section class="hero photohero" style="${bgv('gym')}"><div>
     <p class="kick">Diet · Workout · Tracking · Coach</p>
     <h1>A dietitian’s meal plan and a trainer’s workout, built around you</h1>
     <p>Sign in to get your personal diet, workouts, daily tracker, medical-report reader and coach. Your data is private to your account and syncs across your devices.</p>
@@ -182,7 +187,7 @@ function heroSVG() {
 }
 const heroPic = () => sv(heroSVG());
 function vWelcome() {
-  return `<section class="hero"><div>
+  return `<section class="hero photohero" style="${bgv('gym')}"><div>
     <p class="kick">Diet · Workout · Tracking · Coach</p>
     <h1>A dietitian’s meal plan and a trainer’s workout, built around you</h1>
     <p>Tell FitPath about your body, health conditions, food habits, country, budget and what exercise you can do. You get a daily diet, a weekly workout and a tracker that keeps you honest, plus a coach you can ask anything.</p>
@@ -190,10 +195,10 @@ function vWelcome() {
     <span class="mute">${dbRef ? 'You are signed in. Your plan and logs sync across your devices.' : 'Takes about 3 minutes.'}</span></div>
   </div>${heroPic()}</section>
   <div class="feat">
-    <div><h3>Diet for your plate</h3><p class="mute">Vegetarian, Jain, vegan, eggetarian or non-veg; local dishes from your country; portions sized to your calorie target and budget.</p></div>
-    <div><h3>Workouts you can actually do</h3><p class="mute">Weights, running, cycling, calisthenics or bodyweight. New to exercise? A guided foundations programme teaches you the basics.</p></div>
-    <div><h3>Health-aware</h3><p class="mute">Diabetes, BP, thyroid, PCOS, joint pain and more adjust food choices, intensity and exercise swaps, with clear warning signs.</p></div>
-    <div><h3>Daily tracking</h3><p class="mute">Log weight, water, steps, sleep, meals and workouts. See your trend and get weekly adjustments.</p></div>
+    <div class="ptile" style="${bgv('thali')}"><h3>Diet for your plate</h3><p class="mute">Vegetarian, Jain, vegan, eggetarian or non-veg; local dishes from your country; portions sized to your calorie target and budget.</p></div>
+    <div class="ptile" style="${bgv('gym')}"><h3>Workouts you can actually do</h3><p class="mute">Weights, running, cycling, calisthenics or bodyweight. New to exercise? A guided foundations programme teaches you the basics.</p></div>
+    <div class="ptile" style="${bgv('bowl')}"><h3>Health-aware</h3><p class="mute">Diabetes, BP, thyroid, PCOS, joint pain and more adjust food choices, intensity and exercise swaps, with clear warning signs.</p></div>
+    <div class="ptile" style="${bgv('run')}"><h3>Daily tracking</h3><p class="mute">Log weight, water, steps, sleep, meals and workouts. See your trend and get weekly adjustments.</p></div>
   </div>
   <div class="showcase">${[['bench', 'Bench press', 'dbbench'], ['squat', 'Squat', 'gobsquat'], ['run', 'Running', ''], ['skip', 'Skipping', ''], ['pulldown', 'Lat pulldown', 'latpd'], ['lunge', 'Lunge', 'lunge']].map(([f, n, id]) => `<div><span>${FP.figure(f, n, id)}</span><b>${n}</b></div>`).join('')}</div>
   <p class="foot">FitPath gives general wellness guidance, not medical advice. If you have a health condition, take medicines or are pregnant, check with your doctor before changing your diet or exercise.</p>`;
@@ -746,7 +751,7 @@ function vToday() {
   const slots = FP.slotsFor(p), mealsDone = slots.filter(s => (l.meals || {})[s]).length;
   const scoreMsg = ds.complete ? 'Everything on today’s plan is done. Brilliant.' : sc >= 50 ? 'Good progress. A few boxes left to tick.' : 'Every small step counts. Start with water and a walk.';
   const next = ds.items.find(x => !x[1]);
-  return `<section class="hero2">
+  return `<section class="hero2 photo" style="${bgv('run')}">
     <div class="h2top"><div><p class="eyebrow">${fmtDate(k)} · Week ${weekNo()}${st ? ` · ${st}-day streak` : ''}</p><h1>${hi}, ${esc(p.name)}</h1><p class="h2sub">${scoreMsg}</p></div>
       ${ds.complete ? '<span class="donebadge">✓ Day complete</span>' : ''}</div>
     <div class="h2rings">
@@ -791,7 +796,7 @@ function vPlan() {
   const p = S.profile, c = plan(), k = editDate, di = dayIdx(parseKey(k));
   dietDay = di;
   const meals = plannedMeals(p, c, di), sess = FP.week(p, weekNo()).days[di], dn = dayNut(p, c, di);
-  return `<div class="row between"><div><h1>Day plan</h1><p class="mute">${fmtDate(k)} · what to eat and how to train</p></div>${dateBar(k, 'Day')}</div>
+  return `${banner('bowl', `<div class="row between"><div><p class="eyebrow">Diet + workout</p><h1>Day plan</h1><p class="mute">${fmtDate(k)} · what to eat and how to train</p></div>${dateBar(k, 'Day')}</div>`)}
   <div class="g2" style="margin-top:10px;align-items:start">
     <div class="card"><div class="row between"><h2>Diet</h2>${c.ed ? '' : `<span class="tag acc">${n0(dn.t.kcal)} of ${n0(c.kcal)} kcal</span>`}</div>
       <ul class="list">${meals.map(m => `<li><div style="flex:1"><span class="tag">${FP.slotLabel(p, m.slot)}</span>${m.custom ? ' <span class="tag blue">my plate</span>' : ''}<br><b>${esc(m.custom ? FP.plateName(m.custom) : m.item.name)}</b><br><small>${m.custom ? nutLine(m.nut, c) : nutLine(FP.estNut(m.item, m.mult), c) + ' (est.)'}</small></div>
@@ -812,7 +817,7 @@ function vTrack() {
   const glasses = c.water ? Math.ceil(c.water / 0.25) : 8, wat = l.water || 0, burn = burned(l, p.weight);
   const strip = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); const kk = keyOf(d); const s = dayStatus(p, c, kk); const any = hasLog(kk); return `<button class="dchip ${s.complete ? 'ok' : any ? 'part' : ''} ${kk === k ? 'sel' : ''}" data-act="pickday" data-k="${kk}" title="${fmtDate(kk)}: ${s.done} of ${s.total} done"><small>${FP.WEEKDAYS[dayIdx(d)].slice(0, 2)}</small><b>${d.getDate()}</b><span>${s.complete ? '✓' : any ? s.done + '/' + s.total : ''}</span></button>`; }).join('');
   const meals = plannedMeals(p, c, di), done = l.meals || {};
-  return `<div class="row between"><div><h1>Check-in</h1><p class="mute">${fmtDate(k)} · tick what you completed</p></div>${dateBar(k, 'Day')}</div>
+  return `${banner('weights', `<div class="row between"><div><p class="eyebrow">Daily check-in</p><h1>Check-in</h1><p class="mute">${fmtDate(k)} · tick what you completed</p></div>${dateBar(k, 'Day')}</div>`)}
   <div class="dstrip" role="group" aria-label="Last 14 days">${strip}</div>
   <div class="card cbanner ${ds.complete ? 'ok' : ''}" style="margin-top:14px"><div class="row between" style="align-items:center"><div><h2 style="margin:0">${ds.complete ? '✓ Day complete' : `${ds.done} of ${ds.total} done`}</h2><p class="mute" style="margin:4px 0 0">${ds.complete ? 'Every meal and workout on the plan is ticked.' : 'Tick meals and workouts as you finish them.'}</p></div><div style="min-width:140px;flex:1;max-width:320px"><div class="track"><i style="width:${(ds.done / ds.total * 100).toFixed(0)}%;background:#20b26b"></i></div></div></div></div>
   <div class="g2" style="margin-top:18px;align-items:start">
@@ -890,7 +895,7 @@ function vDiet() {
   const tips = FP.habitTips(p), cm = p.currentMeals || {};
   const nowList = [['b', 'Breakfast'], ['l', 'Lunch'], ['s', 'Snacks'], ['d', 'Dinner']].filter(([k]) => cm[k]);
   const excl = [...(p.avoid || []).map(a => FP.AVOID.find(x => x[0] === a)[1].toLowerCase()), ...(p.allergies || []).map(a => FP.ALLERGIES.find(x => x[0] === a)[1].toLowerCase())];
-  return `<h1>Your diet plan</h1><p class="mute">${esc(FP.CUISINE_NAME[cu])} dishes · ${esc(FP.DIETS.find(x => x[0] === p.diet)[1])} · ${p.meals} meal${p.meals > 1 ? 's' : ''} a day${excl.length ? ' · no ' + esc(excl.join(', ')) : ''}</p>
+  return `${banner('thali', `<p class="eyebrow">Nutrition · ${n0(c.kcal)} kcal · ${c.protein} g protein</p><h1>Your diet plan</h1><p class="mute">${esc(FP.CUISINE_NAME[cu])} dishes · ${esc(FP.DIETS.find(x => x[0] === p.diet)[1])} · ${p.meals} meal${p.meals > 1 ? 's' : ''} a day${excl.length ? ' · no ' + esc(excl.join(', ')) : ''}</p>`)}
   <div class="days" role="group" aria-label="Day">${FP.WEEKDAYS.map((d, i) => `<button class="btn sm" data-act="day" data-d="${i}" aria-pressed="${i === dietDay}">${d}</button>`).join('')}</div>
   <div class="g2" style="margin-top:14px">
     <div class="card"><div class="row between"><h2>${FP.WEEKDAYS[dietDay]}${dietDay === dayIdx() ? ' (today)' : ''}</h2>${c.ed ? '' : `<span class="tag acc">${n0(total)} of ${n0(c.kcal)} kcal</span>`}</div>
@@ -930,7 +935,7 @@ function vGlow() {
   const links = FP.glowLinks(p, c, labs);
   const card = (o, kind) => `<div class="card"><h3>${esc(o.name)}</h3><p><b>Eat</b></p><ul class="list">${o.food.map(t => `<li>${esc(t)}</li>`).join('')}</ul><p style="margin-top:10px"><b>Care</b></p><ul class="list">${o.care.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${o.see ? `<div class="note">${esc(o.see)}</div>` : ''}</div>`;
   const sk = p.skin || [], hr = p.hair || [];
-  return `<h1>Skin & hair</h1><p class="mute">Your diet, water, sleep and training already help. These add targeted food and care for ${sk.length || hr.length ? 'your concerns' : 'everyday glow'}.</p>
+  return `${banner('bowl', `<p class="eyebrow">Glow from the inside</p><h1>Skin & hair</h1>`)}<p class="mute">Your diet, water, sleep and training already help. These add targeted food and care for ${sk.length || hr.length ? 'your concerns' : 'everyday glow'}.</p>
   ${links.length ? `<div class="card" style="margin-bottom:18px"><h2>Linked to your plan and reports</h2>${links.map(t => `<div class="note">${esc(t)}</div>`).join('')}</div>` : ''}
   <div class="g2">
     <div class="card"><h2>Daily routine${p.skinType ? ' · ' + esc(FP.SKIN_TYPES.find(x => x[0] === p.skinType)[1]) + ' skin' : ''}</h2><ol class="olist">${(SKIN_ROUTINE[p.skinType] || SKIN_ROUTINE.normal).map(t => `<li>${esc(t)}</li>`).join('')}</ol><p class="mute">Keep it simple; consistency beats more products.</p></div>
@@ -970,7 +975,7 @@ function vWorkout() {
   const minsWeek = trainDays * (p.twoADay ? 90 : p.minutes) + (c.extraMin || 0) * 7;
   const kcalWeek = Math.round((trainDays * (p.twoADay ? 45 : p.minutes) * 5 * 3.5 * p.weight / 200) + (c.twoKcal || 0) * 7 + (c.cardioKcal || 0) * 7);
   const sel = wk.days[wkSel];
-  return `<section class="hero2 wkhero"><div class="h2top"><div><p class="eyebrow">Training week · Week ${weekNo()} · ${lvlName}</p><h1>Your workout week</h1>
+  return `<section class="hero2 wkhero photo" style="${bgv('gym')}"><div class="h2top"><div><p class="eyebrow">Training week · Week ${weekNo()} · ${lvlName}</p><h1>Your workout week</h1>
     <p class="h2sub">${p.twoADay ? trainDays + ' days × 2 sessions of 45 min (outdoor + indoor)' : trainDays + ' sessions × ' + p.minutes + ' min'}${c.extraMin ? ` + ${c.extraMin} min fat-burn cardio daily` : ''}. Tap a day to see its exercises.</p></div></div>
     <div class="h2rings">${ring(doneDays / Math.max(1, trainDays), 'Week done', doneDays, 'of ' + trainDays + ' days', '#ffb067', 'big')}${ring(1, 'Training time', Math.round(minsWeek / 6) / 10 + 'h', 'per week', '#4c8dff')}${ring(Math.min(1, kcalWeek / 7000), 'Burn', n0(kcalWeek), 'kcal / week', '#ff6a2b')}${ring((7 - trainDays) / 7, 'Recovery', 7 - trainDays, 'rest days', '#20b26b')}</div></section>
   ${wk.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}
@@ -1009,7 +1014,7 @@ function vHealth() {
   const conds = c.conds;
   const chat = S.chat || [];
   const sugg = ['What can I eat when I get late-night cravings?', 'My knees hurt after workouts. What should I change?', 'Give me a cheap high-protein vegetarian dinner idea', 'I’ve stopped losing weight for 2 weeks. What now?'];
-  return `<h1>Health & consultation</h1>
+  return `${banner('thali', '<p class="eyebrow">Your health</p><h1>Health & consultation</h1>')}
   <div class="g2">
     <div class="card"><h2>Your numbers</h2><div class="kpis">
       <div class="kpi"><b>${c.bmi.toFixed(1)}</b><span>BMI · ${c.bmiLabel}</span></div>
@@ -1256,7 +1261,7 @@ function vHard() {
   const caution = c.ed ? '<div class="note">Strict all-or-nothing challenges can make eating-disorder recovery harder. If you try one, choose 75 Soft and talk to your care team first.</div>'
     : c.conds.some(x => ['heart', 'ckd', 'preg', 'htn', 't1d'].includes(x.id)) ? '<div class="note">With your health profile, check with your doctor before two daily workouts or a gallon of water a day (kidney and heart conditions often need a fluid limit).</div>' : '';
   if (!ch || !ch.start) {
-    return `<h1>75 Hard challenge</h1><p class="mute">A 75-day mental-toughness programme created by Andy Frisella. Every day, complete every task. Miss one and you start over.</p>${caution}
+    return `${banner('run', '<p class="eyebrow">75 days · no excuses</p><h1>75 Hard challenge</h1><p class="mute">A 75-day mental-toughness programme created by Andy Frisella. Every day, complete every task. Miss one and you start over.</p>')}${caution}
     <div class="g2" style="margin-top:14px">${['hard', 'soft'].map(t => `<div class="card"><h2>${HARD[t].name}</h2><ul class="list">${HARD[t].rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
       <form class="hstart" data-type="${t}"><label class="f" for="hs_${t}">Start date</label><div class="row"><input type="date" id="hs_${t}" value="${keyOf()}" min="${keyOf()}" style="max-width:200px"><button class="btn ${t === 'hard' && !c.ed ? 'pri' : ''}">Start ${HARD[t].name}</button></div></form></div>`).join('')}</div>
     <p class="mute" style="margin-top:14px">Tip: switch your workouts to “Train twice a day” in Profile → Exercise; FitPath then plans one outdoor and one indoor session for you.</p>`;
@@ -1265,7 +1270,7 @@ function vHard() {
   const notStarted = hardDay(ch, today) < 1;
   const d = (ch.days || {})[today] || {}, doneToday = T.tasks.filter(([id]) => d[id]).length;
   const cells = Array.from({ length: 75 }, (_, i) => { const dt = new Date(parseKey(ch.start)); dt.setDate(dt.getDate() + i); const k = keyOf(dt); const cls = k > today ? 'fut' : k === today ? (dayDone(ch, k) ? 'ok now' : 'now') : dayDone(ch, k) ? 'ok' : 'miss'; return `<i class="${cls}" title="Day ${i + 1}: ${fmtDate(k)}">${i + 1}</i>`; }).join('');
-  return `<section class="hero2"><div class="h2top"><div><p class="eyebrow">${T.name} · started ${fmtDate(ch.start)}${ch.restarts ? ` · ${ch.restarts} restart${ch.restarts > 1 ? 's' : ''}` : ''}</p>
+  return `<section class="hero2 photo" style="${bgv('run')}"><div class="h2top"><div><p class="eyebrow">${T.name} · started ${fmtDate(ch.start)}${ch.restarts ? ` · ${ch.restarts} restart${ch.restarts > 1 ? 's' : ''}` : ''}</p>
     <h1>${notStarted ? 'Starts ' + fmtDate(ch.start) : st.finished ? '75 days complete!' : 'Day ' + st.n + ' of 75'}</h1><p class="h2sub">${st.missed ? `You missed Day ${st.missed}. The rule is to start again from Day 1.` : notStarted ? 'Get ready: plan your workouts, buy a big water bottle and pick your book.' : doneToday === T.tasks.length ? 'Today is done. Same again tomorrow.' : `${T.tasks.length - doneToday} task${T.tasks.length - doneToday > 1 ? 's' : ''} left today.`}</p></div></div>
     <div class="h2rings" style="grid-template-columns:repeat(3,minmax(0,1fr))">${ring(st.doneCount / 75, 'Days complete', st.doneCount, 'of 75', '#ffb067', 'big')}${ring(doneToday / T.tasks.length, 'Today', doneToday, 'of ' + T.tasks.length, '#20b26b')}${ring(Math.min(1, (st.n - 1) / 74), 'Journey', Math.max(0, Math.round((st.n - 1) / 74 * 100)) + '%', '', '#4c8dff')}</div></section>
   ${caution}
@@ -1331,7 +1336,7 @@ function vProgress() {
   const first = ws.length ? S.logs[ws[0]].w : p.weight, last = latestW();
   const avg = f => { const v = ks.slice(0, 7).map(k => S.logs[k][f]).filter(x => x); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const wos = ks.slice(0, 14).filter(k => S.logs[k].wo).length;
-  return `<h1>Progress</h1>
+  return `${banner('run', '<p class="eyebrow">Every day counts</p><h1>Progress</h1>')}
   <div class="kpis">
     ${c.ed ? '' : `<div class="kpi hot"><b>${Math.abs(first - last) < 0.05 ? '' : first > last ? '−' : '+'}${wFmt(Math.abs(first - last))}</b><span>since you started</span></div>`}
     <div class="kpi"><b>${streak()}</b><span>day streak</span></div>
