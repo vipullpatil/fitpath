@@ -541,8 +541,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act="figzoom"]'); if (!b) return;
   const id = b.dataset.id, ex = FP.EX[id]; if (!ex) return;
   modal(`<div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><h2 style="margin:0">${esc(ex[0])}</h2><button class="btn sm ghost" data-act="close" aria-label="Close">✕</button></div>
-    <div class="fig-zoom">${FP.figure(FP.EX_FIG[id] || 'walk', ex[0], id)}</div>
-    ${worksOf(id) ? `<div class="works" style="font-size:15px"><i></i>Works: ${worksOf(id)}</div>` : ''}<p style="margin-top:10px">${esc(ex[1])}</p>`);
+    <div class="zoomgrid"><div class="fig-zoom">${mediaEl(id, ex[0], 'media') || FP.figure(FP.EX_FIG[id] || 'walk', ex[0], id)}</div><div class="mm-zoom">${FP.muscleMap(id, { labels: true })}</div></div>
+    ${worksHTML(id)}<p class="mute" style="font-size:13px;margin:6px 0 0"><span class="mt p">Main muscles</span> <span class="mt s">Helping muscles</span></p><p style="margin-top:10px">${esc(ex[1])}</p>`);
 });
 // ---------- today ----------
 const COL = { kcal: '#ff6a2b', water: '#4c8dff', steps: '#20b26b', sleep: '#9b7bff' };
@@ -599,15 +599,27 @@ function mealsHTML(p, c, day, k) {
   return plannedMeals(p, c, day).map(m => `<li><label class="check ${done[m.slot] ? 'done' : ''}"><input type="checkbox" data-meal="${m.slot}" ${done[m.slot] ? 'checked' : ''}>
     <span><span class="tag">${FP.slotLabel(p, m.slot)}</span>${m.custom ? ' <span class="tag blue">my plate</span>' : ''}<br><span class="t"><b>${esc(m.custom ? FP.plateName(m.custom) : m.item.name)}</b></span><br><small>${m.custom ? nutLine(m.nut, c) : (m.mult !== 1 ? m.mult + '× serving' : '1 serving') + (c.ed ? '' : ' · about ' + m.kcal + ' kcal')}</small></span></label></li>`).join('');
 }
-function exFig(id, name) { return `<button type="button" class="fig-ex" data-act="figzoom" data-id="${id}" aria-label="Show ${esc(name)} larger">${FP.figure(FP.EX_FIG[id] || 'walk', name, id)}</button>`; }
-const worksOf = id => FP.FIG_MUSCLES[FP.EX_FIG[id] || ''] || '';
-function leadHTML(L) { return `<div class="row lead" style="align-items:center;flex-wrap:nowrap"><div class="fig-ex big">${FP.figure(L.mode, L.title)}</div><div><b>${esc(L.title)}</b><br><span>${esc(L.desc)}</span></div></div>`; }
+// Licensed 3D animations (media/manifest.json maps exercise id -> file); drawings are the fallback
+let MEDIA = {};
+fetch('media/manifest.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(j => { if (j && typeof j === 'object') { MEDIA = j; if (Object.keys(j).length) render(); } }).catch(() => {});
+function mediaEl(id, name, cls) {
+  const f = MEDIA[id]; if (typeof f !== 'string' || !/^[\w\-./]+\.(gif|webp|png|jpe?g|mp4|webm)$/i.test(f) || f.includes('..')) return '';
+  const src = 'media/' + f;
+  return /\.(mp4|webm)$/i.test(f) ? `<video class="${cls}" src="${src}" autoplay loop muted playsinline aria-label="${esc(name)}"></video>` : `<img class="${cls}" src="${src}" alt="${esc(name)} demonstration" loading="lazy">`;
+}
+function exFig(id, name) { return `<button type="button" class="fig-ex" data-act="figzoom" data-id="${id}" aria-label="Show ${esc(name)} larger">${mediaEl(id, name, 'media') || FP.figure(FP.EX_FIG[id] || 'walk', name, id)}</button>`; }
+const worksOf = id => FP.worksText(id);
+function worksHTML(id) {
+  const m = FP.musclesOf(id); if (!m) return '';
+  return `<div class="works">${m.p.map(k => `<span class="mt p">${FP.MUSCLE_NAMES[k]}</span>`).join('')}${m.s.map(k => `<span class="mt s">${FP.MUSCLE_NAMES[k]}</span>`).join('')}</div>`;
+}
+function leadHTML(L) { return `<div class="row lead" style="align-items:center;flex-wrap:nowrap"><div class="fig-ex big">${mediaEl(L.mode, L.title, 'media') || FP.figure(L.mode, L.title)}</div><div style="flex:1"><b>${esc(L.title)}</b><br><span>${esc(L.desc)}</span>${worksHTML(L.mode)}</div><div class="mm-sm">${FP.muscleMap(L.mode)}</div></div>`; }
 function sessionHTML(s) {
   if (s.double) return `<div class="dbl"><p class="when">${S.profile && S.profile.twoOrder === 'gymAM' ? 'Morning · indoor' : 'Morning · outdoor'}</p>${sessionHTML(s.am)}</div><div class="dbl"><p class="when">${S.profile && S.profile.twoOrder === 'gymAM' ? 'Evening · outdoor' : 'Evening · indoor'}</p>${sessionHTML(s.pm)}</div>`;
   if (s.rest) return `<div class="row" style="align-items:center;flex-wrap:nowrap"><div class="fig-ex big">${FP.figure('walk', 'Walking')}</div><p style="margin:0"><b>${s.title}</b><br>${s.desc}</p></div>`;
   if (s.type === 'cardio') return `<div class="row" style="align-items:center;flex-wrap:nowrap"><div class="fig-ex big">${FP.figure(s.mode, s.title)}</div><div><p style="margin:0"><b>${esc(s.title)}</b> <span class="tag blue">${s.mode}</span></p><p style="margin:.3em 0">${esc(s.desc)}</p></div></div>${s.notes.map(n => `<div class="note blue">${esc(n)}</div>`).join('')}<p class="mute">Warm-up: ${s.warm}. Cool-down: ${s.cool}.</p>`;
   return `<p><b>${esc(s.title)}</b>${s.rounds ? ` <span class="tag acc">${s.rounds} rounds</span>` : ''}</p><p class="mute">Warm-up: ${s.warm}</p>${s.lead ? leadHTML(s.lead) : ''}
-    ${s.items.map(x => `<div class="ex">${exFig(x.id, x.name)}<div style="flex:1"><div class="row between"><b>${esc(x.name)}</b><span class="tag">${esc(x.dose)}</span></div><small>${esc(x.how)}</small>${worksOf(x.id) ? `<div class="works"><i></i>Works: ${worksOf(x.id)}</div>` : ''}</div></div>`).join('')}
+    ${s.items.map(x => `<div class="ex">${exFig(x.id, x.name)}<div style="flex:1"><div class="row between"><b>${esc(x.name)}</b><span class="tag">${esc(x.dose)}</span></div><small>${esc(x.how)}</small>${worksHTML(x.id)}</div><button type="button" class="mm-sm" data-act="figzoom" data-id="${x.id}" aria-label="Muscles worked by ${esc(x.name)}">${FP.muscleMap(x.id)}</button></div>`).join('')}
     ${s.finisher ? `<p>${s.finisher}</p>` : ''}${s.tips.map(t => `<div class="note blue">${esc(t)}</div>`).join('')}<p class="mute">Cool-down: ${s.cool}</p>`;
 }
 function bmiGauge(b) {

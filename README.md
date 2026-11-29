@@ -11,7 +11,8 @@ A personal diet, workout and progress coach. Users sign in, fill in their body, 
 - meal photos: Claude estimates calories and protein, the user confirms, and it adds to the day's log
 - an AI coach that knows the user's plan
 - skin & hair guidance, Ayurvedic (dosha) guidance, and swaps based on what the user eats now
-- animated exercise demonstrations (original SVG illustrations in `figures.js`)
+- animated exercise demonstrations (original SVG illustrations in `figures.js`) and a front/back muscle map for every exercise (`muscles.js`)
+- drop-in support for licensed realistic 3D animations: see `media/README.md` for the list of exercises and how to add files
 
 ## How it's built
 
