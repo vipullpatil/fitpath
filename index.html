@@ -188,8 +188,18 @@ details.notes{margin-top:14px;padding:14px 20px}details.notes summary{cursor:poi
 .hgrid i.ok{background:#20b26b;color:#fff}.hgrid i.miss{background:#e2553b;color:#fff}.hgrid i.now{outline:2px solid var(--acc);outline-offset:1px;color:var(--ink);font-weight:700}
 .hk{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;background:var(--soft)}.hk.ok{background:#20b26b}.hk.miss{background:#e2553b}.hk.now{outline:2px solid var(--acc)}
 .hlink{display:flex;justify-content:space-between;gap:12px;margin-top:14px;padding:14px 20px;text-decoration:none;color:var(--ink);border-left:4px solid var(--acc)}
+.tag.okt{background:color-mix(in srgb,#20b26b 16%,transparent);color:light-dark(#137a43,#5fd394)}
+.tick{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff}
+.tick.on{background:#20b26b;border-color:#20b26b}
+.donebadge{background:#20b26b;color:#fff;font-weight:800;padding:8px 14px;border-radius:99px;white-space:nowrap}
+.dstrip{display:flex;gap:6px;overflow-x:auto;padding:6px 0 4px;margin-top:8px}
+.dchip{flex:none;width:54px;min-height:68px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;font:500 12px Archivo,sans-serif}
+.dchip b{font-size:17px}.dchip span{font-size:11px;min-height:13px;color:var(--mute)}
+.dchip.ok{background:#20b26b;border-color:#20b26b;color:#fff}.dchip.ok span,.dchip.ok small{color:#e6fff1}
+.dchip.part{border-color:#f2a516}.dchip.sel{outline:3px solid var(--acc);outline-offset:1px}
+.cbanner.ok{border-color:#20b26b;background:color-mix(in srgb,#20b26b 9%,var(--panel))}
 .olist{margin:0;padding-left:22px}.olist li{padding:6px 0}
-.nav a{padding:10px 10px;font-size:14.5px}
+.nav a{padding:10px 9px;font-size:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);white-space:normal}.stack td:empty{display:none}.card{padding:16px}}
 </style>

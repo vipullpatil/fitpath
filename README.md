@@ -4,9 +4,10 @@ A personal diet, workout and progress coach. Users sign in, fill in their body, 
 
 - a daily meal plan from their own cuisine, sized to a safe calorie target
 - a weekly workout plan (weights, running, cycling, calisthenics, bodyweight, or a guided plan for complete beginners), with safe swaps for health conditions
+- separate pages for today's overview, the day's plan (diet + workout) and a check-in page to tick meals and workouts, log extra activity and extra food, with a "Day complete" mark and 14-day strip
 - a daily tracker (weight, water, steps, sleep, meals, workouts) with a trend chart and weekly advice
 - medical report upload: Claude reads the lab values, the user confirms them, and FitPath flags results and suggests conditions
-- a meal builder with ~110 Indian/Maharashtrian foods (roti, every bhakri, rice, varan, sabji, single salad items…) with quantities and live calories, protein, carbs, fat and fibre; use it to log meals or replace any planned meal
+- a meal builder with ~125 Indian/Maharashtrian foods (roti, every bhakri, rice, varan, beans and legumes, sabji, single salad items…) with quantities and live calories, protein, carbs, fat and fibre; use it to log meals or replace any planned meal
 - meal photos: Claude estimates calories and protein, the user confirms, and it adds to the day's log
 - an AI coach that knows the user's plan
 - skin & hair guidance, Ayurvedic (dosha) guidance, and swaps based on what the user eats now

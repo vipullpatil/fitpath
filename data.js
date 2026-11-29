@@ -409,7 +409,7 @@
    Typical home-cooked values per unit (approximate, from standard Indian food composition tables). */
 (function (G) {
   const FP = G.FP;
-  FP.BCATS = [['bread', 'Roti & bhakri'], ['rice', 'Rice'], ['dal', 'Dal & curry'], ['sabji', 'Sabji'], ['nonveg', 'Egg, chicken & fish'], ['bfast', 'Breakfast'], ['salad', 'Salad'], ['side', 'Curd, chutney & sides'], ['fruit', 'Fruit'], ['snack', 'Snacks'], ['drink', 'Drinks']];
+  FP.BCATS = [['bread', 'Roti & bhakri'], ['rice', 'Rice'], ['dal', 'Dal & curry'], ['beans', 'Beans & legumes'], ['sabji', 'Sabji'], ['nonveg', 'Egg, chicken & fish'], ['bfast', 'Breakfast'], ['salad', 'Salad'], ['side', 'Curd, chutney & sides'], ['fruit', 'Fruit'], ['snack', 'Snacks'], ['drink', 'Drinks']];
   FP.FOODDB = [
     ['phulka', 'bread', 'Phulka (no oil)', '1 medium', 85, 3, 17, 0.5, 2.5, 'vg', 'gluten'],
     ['chapati', 'bread', 'Chapati / roti (with oil)', '1 medium', 120, 3.1, 18, 3.7, 2.7, 'vg', 'gluten'],
@@ -444,6 +444,23 @@
     ['chole', 'dal', 'Chole', '1 katori (150 g)', 220, 9, 28, 8, 8, 'vg', ''],
     ['kadhi', 'dal', 'Kadhi', '1 katori (150 ml)', 120, 4, 9, 7, 0.5, 'v', 'dairy'],
     ['sambar', 'dal', 'Sambar', '1 katori (150 ml)', 110, 5, 15, 3, 4, 'vg', ''],
+    ['blackbeans', 'beans', 'Black beans, boiled', '1 katori (100 g cooked)', 132, 8.9, 23.7, 0.5, 8.7, 'vg', ''],
+    ['kabuli', 'beans', 'Chickpeas (kabuli chana), boiled', '1 katori (100 g cooked)', 164, 8.9, 27.4, 2.6, 7.6, 'vg', ''],
+    ['kalachana', 'beans', 'Kala chana, boiled', '1 katori (100 g cooked)', 160, 9, 26, 2.6, 8, 'vg', ''],
+    ['rajmab', 'beans', 'Rajma (kidney beans), boiled', '1 katori (100 g cooked)', 127, 8.7, 22.8, 0.5, 6.4, 'vg', ''],
+    ['chawli', 'beans', 'Chawli (black-eyed beans), boiled', '1 katori (100 g cooked)', 116, 7.7, 20.8, 0.5, 6.5, 'vg', ''],
+    ['wmoong', 'beans', 'Whole moong, boiled', '1 katori (100 g cooked)', 105, 7, 19, 0.4, 7.6, 'vg', ''],
+    ['matkib', 'beans', 'Matki (moth beans), boiled', '1 katori (100 g cooked)', 110, 7.5, 20, 0.5, 5, 'vg', ''],
+    ['kulith', 'beans', 'Kulith (horse gram), boiled', '1 katori (100 g cooked)', 120, 8, 21, 0.5, 5, 'vg', ''],
+    ['wmasoor', 'beans', 'Whole masoor (lentils), boiled', '1 katori (100 g cooked)', 116, 9, 20, 0.4, 7.9, 'vg', ''],
+    ['soybean', 'beans', 'Soybeans, boiled', '1 katori (100 g cooked)', 172, 18.2, 8.4, 9, 6, 'vg', 'soy'],
+    ['soyachunk', 'beans', 'Soya chunks, boiled', '30 g dry', 104, 15.6, 10, 0.2, 3.9, 'vg', 'soy'],
+    ['greenpeas', 'beans', 'Green peas (matar), boiled', '1 katori (100 g)', 84, 5.4, 15.6, 0.2, 5.5, 'vg', ''],
+    ['edamame', 'beans', 'Edamame', '1 katori (100 g)', 121, 11.9, 8.9, 5.2, 5.2, 'vg', 'soy'],
+    ['chanachaat', 'beans', 'Chana chaat', '1 katori', 180, 8, 25, 5, 7, 'vg', ''],
+    ['beansalad', 'beans', 'Mixed bean salad', '1 katori', 150, 8, 22, 3.5, 7, 'vg', ''],
+    ['hummus', 'beans', 'Hummus', '2 tbsp', 50, 2.4, 4.3, 2.9, 1.8, 'vg', ''],
+    ['bhatbeans', 'beans', 'Baked beans', '1/2 tin (200 g)', 155, 9.4, 25, 0.6, 7.4, 'vg', ''],
     ['bhendi', 'sabji', 'Bhendi (okra)', '1 katori (150 g)', 120, 3, 11, 7, 5, 'vg', ''],
     ['batata', 'sabji', 'Batata bhaji (potato)', '1 katori (150 g)', 180, 3, 26, 7, 3, 'vg', 'root'],
     ['kobi', 'sabji', 'Kobi (cabbage)', '1 katori (150 g)', 100, 2.5, 9, 6, 3.5, 'vg', ''],

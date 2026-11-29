@@ -102,10 +102,10 @@ function streak() {
   while (hasLog(keyOf(d))) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
-function hasLog(k) { const l = S.logs[k]; return !!l && (l.w || l.water || l.steps || l.wo || (l.food && l.food.length) || Object.values(l.meals || {}).some(Boolean)); }
+function hasLog(k) { const l = S.logs[k]; return !!l && (l.w || l.water || l.steps || l.wo || (l.food && l.food.length) || (l.walks && l.walks.length) || Object.values(l.meals || {}).some(Boolean)); }
 
 // ---------- nav ----------
-const VIEWS = [['today', 'Today'], ['diet', 'Diet'], ['workout', 'Workout'], ['glow', 'Skin & hair'], ['hard', '75 Hard'], ['health', 'Health & coach'], ['progress', 'Progress'], ['me', 'Profile']];
+const VIEWS = [['today', 'Today'], ['plan', 'Day plan'], ['track', 'Check-in'], ['diet', 'Diet'], ['workout', 'Workout'], ['glow', 'Skin & hair'], ['hard', '75 Hard'], ['health', 'Health & coach'], ['progress', 'Progress'], ['me', 'Profile']];
 function nav(view) {
   $('#nav').innerHTML = S.profile ? VIEWS.map(([id, t]) => `<a href="#${id}" ${id === view ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
   $('#acct').textContent = account && account.name ? account.name : dbRef ? 'Signed in' : S.profile ? 'Saved on this device' : '';
@@ -120,7 +120,7 @@ function render() {
   if (!VIEWS.some(x => x[0] === v) && !['welcome', 'setup'].includes(v)) v = 'today';
   nav(v);
   const app = $('#app');
-  try { app.innerHTML = ({ welcome: vWelcome, setup: vSetup, today: vToday, diet: vDiet, workout: vWorkout, health: vHealth, glow: vGlow, hard: vHard, progress: vProgress, me: vMe })[v](); }
+  try { app.innerHTML = ({ welcome: vWelcome, setup: vSetup, today: vToday, diet: vDiet, workout: vWorkout, health: vHealth, glow: vGlow, hard: vHard, plan: vPlan, track: vTrack, progress: vProgress, me: vMe })[v](); }
   catch (e) { console.error(e); app.innerHTML = `<div class="card"><h2>Something went wrong</h2><p>${esc(e.message)}</p></div>`; }
   if (v === 'progress') drawChart();
   if (v === 'health') { const c = $('#chat'); if (c) c.scrollTop = c.scrollHeight; }
@@ -434,7 +434,7 @@ document.addEventListener('click', e => {
   if (a === 'swap') { const k = dietDay + b.dataset.s; S.swaps[k] = (S.swaps[k] || 0) + 1; save(); render(); }
   if (a === 'edit') { W = null; wStep = +(b.dataset.step || 0); location.hash = '#setup'; render(); }
   if (a === 'units') { S.units = imp() ? 'metric' : 'imperial'; save(); render(); }
-  if (a === 'logday') { editDate = b.dataset.k; location.hash = '#today'; }
+  if (a === 'logday') { editDate = b.dataset.k; location.hash = '#track'; }
   if (a === 'dellog') { delete S.logs[b.dataset.k]; save(); render(); toast('Entry deleted'); }
   if (a === 'signout') {
     if (cloudOn) { try { localStorage.removeItem(storeKey); } catch (er) {} signMsg = ''; CL().signOut().then(() => { location.hash = ''; }); return; }
@@ -693,20 +693,38 @@ function extraHTML(c, l) {
   return `<div class="xcard"><div class="fig-ex">${FP.figure(c.cardioMet >= 6.5 ? 'run' : 'walk', 'Cardio')}</div><div style="flex:1"><b>Fat-burn cardio: ${c.extraMin} min</b><br><small>${c.cardioMet >= 8 ? 'Running, hard cycling or swimming' : c.cardioMet > 5 ? 'Jogging, cycling, swimming or stairs' : 'Brisk walk, cycling, swimming or stairs'}, at a pace where talking is a little hard. Split it into 2–3 blocks. Burns about ${c.cardioKcal} kcal.</small>
     <label class="check" style="margin-top:8px"><input type="checkbox" id="xDone" ${l.extra ? 'checked' : ''}><span>Done today</span></label></div></div>`;
 }
+// Status of a day: which planned items are done
+function dayStatus(p, c, k) {
+  const l = S.logs[k] || {}, sess = FP.week(p, weekNo()).days[dayIdx(parseKey(k))];
+  const items = plannedMeals(p, c, dayIdx(parseKey(k))).map(m => [FP.slotLabel(p, m.slot), !!(l.meals || {})[m.slot], 'meal']);
+  if (sess.rest) items.push(['Recovery walk', !!l.wo, 'move']);
+  else if (sess.double) items.push(['Morning workout', !!l.wo, 'move'], ['Evening workout', !!l.wo2, 'move']);
+  else items.push(['Workout', !!l.wo, 'move']);
+  if (c.extraMin) items.push([`Fat-burn cardio (${c.extraMin} min)`, !!l.extra, 'move']);
+  const done = items.filter(x => x[1]).length;
+  return { items, done, total: items.length, complete: done === items.length, sess };
+}
+const WALK_MET = { walk: 4.3, run: 9, cycle: 7, swim: 7, other: 5 };
+const WALK_NAME = { walk: 'Brisk walk', run: 'Run', cycle: 'Cycling', swim: 'Swimming', other: 'Other activity' };
+const burned = (l, kg) => Math.round((l.walks || []).reduce((a, w) => a + (WALK_MET[w.kind] || 5) * 3.5 * kg / 200 * w.min, 0));
+function dateBar(k, label) {
+  return `<div class="row" style="align-items:center"><label class="mute" for="editDate">${label}</label><input type="date" id="editDate" value="${k}" max="${keyOf()}" style="max-width:180px">${k !== keyOf() ? '<button class="btn sm" data-act="gotoday">Today</button>' : ''}</div>`;
+}
+
 function vToday() {
-  const p = S.profile, c = plan(), k = editDate, isToday = k === keyOf();
-  const l = S.logs[k] || {}, di = dayIdx(parseKey(k));
-  const wk = FP.week(p, weekNo()), sess = wk.days[di];
+  const p = S.profile, c = plan(), k = keyOf(); editDate = k;
+  const l = S.logs[k] || {};
   const cur = latestW(), start = p.weight;
   const pct = c.mode === 'keep' || start === p.target ? null : Math.max(0, Math.min(100, (start - cur) / (start - p.target) * 100));
   const glasses = c.water ? Math.ceil(c.water / 0.25) : 8, wat = l.water || 0;
   const hour = new Date().getHours(), hi = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const st = streak(), sc = healthScore(p, c, k), e = eaten(p, c, k);
+  const st = streak(), sc = healthScore(p, c, k), e = eaten(p, c, k), ds = dayStatus(p, c, k);
   const slots = FP.slotsFor(p), mealsDone = slots.filter(s => (l.meals || {})[s]).length;
-  const scoreMsg = sc >= 80 ? 'Excellent day. Keep it going.' : sc >= 50 ? 'Good progress. A few boxes left to tick.' : 'Every small step counts. Start with water and a walk.';
+  const scoreMsg = ds.complete ? 'Everything on today’s plan is done. Brilliant.' : sc >= 50 ? 'Good progress. A few boxes left to tick.' : 'Every small step counts. Start with water and a walk.';
+  const next = ds.items.find(x => !x[1]);
   return `<section class="hero2">
-    <div class="h2top"><div><p class="eyebrow">${fmtDate(k)} · Week ${weekNo()}${st ? ` · ${st}-day streak` : ''}</p><h1>${isToday ? hi : 'Logging'}, ${esc(p.name)}</h1><p class="h2sub">${scoreMsg}</p></div>
-      <div class="row" style="align-items:center"><label for="editDate" class="h2sub">Log for</label><input type="date" id="editDate" value="${k}" max="${keyOf()}" style="max-width:180px"></div></div>
+    <div class="h2top"><div><p class="eyebrow">${fmtDate(k)} · Week ${weekNo()}${st ? ` · ${st}-day streak` : ''}</p><h1>${hi}, ${esc(p.name)}</h1><p class="h2sub">${scoreMsg}</p></div>
+      ${ds.complete ? '<span class="donebadge">✓ Day complete</span>' : ''}</div>
     <div class="h2rings">
       ${ring(sc / 100, 'Health score', sc, 'of 100', '#ffb067', 'big')}
       ${c.ed ? ring(mealsDone / slots.length, 'Meals', mealsDone, 'of ' + slots.length, COL.kcal) : ring(e.total / c.kcal, 'Calories', n0(e.total), 'of ' + n0(c.kcal), COL.kcal)}
@@ -715,31 +733,20 @@ function vToday() {
       ${ring((l.sleep || 0) / 8, 'Sleep', l.sleep ? l.sleep + 'h' : '–', 'goal 7–9h', COL.sleep)}
     </div>
   </section>
-  ${S.challenge && S.challenge.start && isToday ? (() => { const ch = S.challenge, st = hardStatus(ch), T = HARD[ch.type], dd = (ch.days || {})[keyOf()] || {}, n = T.tasks.filter(([id]) => dd[id]).length; return hardDay(ch, keyOf()) >= 1 ? `<a href="#hard" class="card hlink"><b>${T.name} · Day ${st.n}</b><span>${st.missed ? 'Missed a day: tap to restart' : n + ' of ' + T.tasks.length + ' tasks done today'}</span></a>` : ''; })() : ''}
-  ${c.notes.length && isToday ? `<details class="card notes"><summary><b>Notes on your plan</b> <span class="mute">(${c.notes.length})</span></summary>${c.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}</details>` : ''}
+  ${S.challenge && S.challenge.start ? (() => { const ch = S.challenge, hs = hardStatus(ch), T = HARD[ch.type], dd = (ch.days || {})[k] || {}, n = T.tasks.filter(([id]) => dd[id]).length; return hardDay(ch, k) >= 1 ? `<a href="#hard" class="card hlink"><b>${T.name} · Day ${hs.n}</b><span>${hs.missed ? 'Missed a day: tap to restart' : n + ' of ' + T.tasks.length + ' tasks done today'}</span></a>` : ''; })() : ''}
+  ${c.notes.length ? `<details class="card notes"><summary><b>Notes on your plan</b> <span class="mute">(${c.notes.length})</span></summary>${c.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}</details>` : ''}
   <div class="g2" style="margin-top:18px">
-    <div class="card"><div class="row between"><h2>Meals</h2><a href="#diet" class="mute">Full week</a></div><ul class="list">${mealsHTML(p, c, di, k)}</ul></div>
-    ${c.ed ? glowHTML(k) : foodHTML(p, c, k)}
-  </div>
-  <div class="g2" style="margin-top:18px">
-    <div class="card"><div class="row between"><h2>Workout</h2><a href="#workout" class="mute">Full week</a></div>
-      ${sessionHTML(sess)}
-      <label class="check" style="margin-top:10px"><input type="checkbox" id="woDone" ${l.wo ? 'checked' : ''}><span><b>${sess.rest ? 'I did my recovery walk' : sess.double ? 'Morning workout done' : 'Workout done'}</b></span></label>
-      ${sess.double ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="wo2Done" ${l.wo2 ? 'checked' : ''}><span><b>Evening workout done</b></span></label>` : ''}
-      ${extraHTML(c, l)}
-    </div>
-    <div class="card"><h2>Daily log</h2>
-      <div class="grid" style="gap:12px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
-        <div><label class="f" for="lw">Weight (${imp() ? 'lb' : 'kg'})</label><input type="number" step="0.1" id="lw" value="${wOut(l.w)}" placeholder="optional"></div>
-        <div><label class="f" for="lsteps">Steps</label><input type="number" id="lsteps" value="${l.steps ?? ''}" placeholder="${c.steps}"></div>
-        <div><label class="f" for="lsleep">Sleep (h)</label><input type="number" step="0.5" id="lsleep" value="${l.sleep ?? ''}" placeholder="7.5"></div>
-      </div>
-      <label class="f">Water</label>
-      <div class="stepper"><button class="btn sm" data-act="water" data-d="-1" aria-label="One glass less">−</button><b>${wat}</b><button class="btn sm" data-act="water" data-d="1" aria-label="One glass more">+</button><span class="mute">of ${glasses} glasses</span></div>
-      <div class="glasses" aria-hidden="true">${Array.from({ length: glasses }, (_, i) => `<i class="${i < wat ? 'on' : ''}"></i>`).join('')}</div>
-      <label class="f">Energy today</label>${radio('energy', l.energy || '', [[1, 'Very low'], [2, 'Low'], [3, 'OK'], [4, 'Good'], [5, 'Great']])}
-      <label class="f" for="lnotes">Notes</label><input type="text" id="lnotes" value="${esc(l.notes || '')}" placeholder="Cravings, pain, how the workout felt">
-    </div>
+    <div class="card"><div class="row between"><h2>Today’s checklist</h2><span class="tag ${ds.complete ? 'okt' : ''}">${ds.done} of ${ds.total} done</span></div>
+      <div class="track" style="margin:8px 0 12px"><i style="width:${(ds.done / ds.total * 100).toFixed(0)}%;background:#20b26b"></i></div>
+      <ul class="list">${ds.items.map(([t, d]) => `<li><span class="tick ${d ? 'on' : ''}" aria-hidden="true">${d ? '✓' : ''}</span><span style="flex:1" class="${d ? 'mute' : ''}">${esc(t)}</span><span class="tag ${d ? 'okt' : ''}">${d ? 'Done' : 'To do'}</span></li>`).join('')}</ul>
+      <div class="row" style="margin-top:12px"><a class="btn pri" href="#track" style="text-decoration:none">Open check-in</a><a class="btn" href="#plan" style="text-decoration:none">See today’s plan</a></div></div>
+    <div class="card"><h2>Up next</h2>
+      ${next ? `<p class="mute" style="margin-bottom:4px">${next[2] === 'meal' ? 'Meal' : 'Movement'}</p><p style="font-size:20px;font-weight:700;margin-top:0">${esc(next[0])}</p>${next[2] === 'meal' ? (() => { const m = plannedMeals(p, c, dayIdx()).find(x => FP.slotLabel(p, x.slot) === next[0]); return m ? `<p>${esc(m.custom ? FP.plateName(m.custom) : m.item.name)}</p>` : ''; })() : `<p>${esc(ds.sess.rest ? ds.sess.title : ds.sess.double ? (next[0].startsWith('Evening') ? ds.sess.pm.title : ds.sess.am.title) : ds.sess.title || '')}</p>`}` : '<p style="font-size:20px;font-weight:700">All done for today.</p><p class="mute">Log any extra walk or food on the check-in page.</p>'}
+      <div class="kpis" style="margin-top:14px">
+        ${c.ed ? '' : `<div class="kpi"><b>${n0(Math.max(0, c.kcal - e.total))}</b><span>kcal left today</span></div>`}
+        <div class="kpi"><b>${Math.max(0, Math.round(c.protein - e.prot))} g</b><span>protein to go</span></div>
+        ${burned(l, p.weight) ? `<div class="kpi"><b>${burned(l, p.weight)}</b><span>kcal extra burned</span></div>` : ''}
+      </div></div>
   </div>
   <div class="g2" style="margin-top:18px">
     <div class="card"><h2>Body</h2>
@@ -751,9 +758,82 @@ function vToday() {
       ${c.ed ? '' : `<div style="margin-top:14px">${bmiGauge(FP.bmi(cur, p.height))}</div>
       ${pct == null ? '<p class="mute" style="margin-top:12px">Goal: keep a steady weight while getting fitter.</p>' : `<div class="row between" style="margin-top:14px"><b>${wFmt(start)} → ${wFmt(p.target)}</b><span class="mute">${pct.toFixed(0)}%</span></div><div class="track" style="margin-top:6px"><i style="width:${pct.toFixed(0)}%"></i></div><p class="mute">${c.weeks ? `About ${c.weeks} weeks at ${wFmt(Math.abs(c.weekly))} a week` : ''}</p>`}`}
     </div>
-    ${c.ed ? '' : glowHTML(k)}
+    ${glowHTML(k)}
   </div>`;
 }
+
+// ---------- day plan ----------
+function vPlan() {
+  const p = S.profile, c = plan(), k = editDate, di = dayIdx(parseKey(k));
+  dietDay = di;
+  const meals = plannedMeals(p, c, di), sess = FP.week(p, weekNo()).days[di], dn = dayNut(p, c, di);
+  return `<div class="row between"><div><h1>Day plan</h1><p class="mute">${fmtDate(k)} · what to eat and how to train</p></div>${dateBar(k, 'Day')}</div>
+  <div class="g2" style="margin-top:10px;align-items:start">
+    <div class="card"><div class="row between"><h2>Diet</h2>${c.ed ? '' : `<span class="tag acc">${n0(dn.t.kcal)} of ${n0(c.kcal)} kcal</span>`}</div>
+      <ul class="list">${meals.map(m => `<li><div style="flex:1"><span class="tag">${FP.slotLabel(p, m.slot)}</span>${m.custom ? ' <span class="tag blue">my plate</span>' : ''}<br><b>${esc(m.custom ? FP.plateName(m.custom) : m.item.name)}</b><br><small>${m.custom ? nutLine(m.nut, c) : nutLine(FP.estNut(m.item, m.mult), c) + ' (est.)'}</small></div>
+        <div class="row" style="gap:6px;justify-content:flex-end">${m.custom ? `<button class="btn sm" data-act="bopen" data-mode="plan" data-s="${m.slot}">Edit plate</button><button class="btn sm ghost" data-act="bclear" data-s="${m.slot}">Use plan</button>` : `${m.poolSize > 1 ? `<button class="btn sm" data-act="swap" data-s="${m.slot}">Swap</button>` : ''}<button class="btn sm" data-act="bopen" data-mode="plan" data-s="${m.slot}">Build my own</button>`}</div></li>`).join('')}</ul>
+      <p class="mute">A serving is a normal home portion: 1 katori (150 ml) of dal or sabzi, 1 medium roti or bhakri, 1 cup cooked rice.</p></div>
+    <div class="card"><div class="row between"><h2>Workout</h2><a class="mute" href="#workout">Whole week</a></div>${sessionHTML(sess)}${c.extraMin ? extraPlanHTML(c) : ''}</div>
+  </div>
+  <div style="margin-top:18px">${needsHTML(p, c, dn.t, 'This day’s nutrition vs your needs', dn.est ? 'Planned dishes estimated; your own plates exact' : 'From your plates')}</div>
+  <p style="margin-top:16px"><a class="btn pri" href="#track" style="text-decoration:none">Go to check-in to mark what you completed</a></p>`;
+}
+function extraPlanHTML(c) {
+  return `<div class="xcard"><div class="fig-ex">${FP.figure(c.cardioMet >= 6.5 ? 'run' : 'walk', 'Cardio')}</div><div style="flex:1"><b>Plus fat-burn cardio: ${c.extraMin} min</b><br><small>${c.cardioMet >= 8 ? 'Running, hard cycling or swimming' : c.cardioMet > 5 ? 'Jogging, cycling, swimming or stairs' : 'Brisk walk, cycling, swimming or stairs'}; split into 2–3 blocks if easier. Burns about ${c.cardioKcal} kcal.</small></div></div>`;
+}
+
+// ---------- check-in ----------
+function vTrack() {
+  const p = S.profile, c = plan(), k = editDate, l = S.logs[k] || {}, ds = dayStatus(p, c, k), di = dayIdx(parseKey(k));
+  const glasses = c.water ? Math.ceil(c.water / 0.25) : 8, wat = l.water || 0, burn = burned(l, p.weight);
+  const strip = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); const kk = keyOf(d); const s = dayStatus(p, c, kk); const any = hasLog(kk); return `<button class="dchip ${s.complete ? 'ok' : any ? 'part' : ''} ${kk === k ? 'sel' : ''}" data-act="pickday" data-k="${kk}" title="${fmtDate(kk)}: ${s.done} of ${s.total} done"><small>${FP.WEEKDAYS[dayIdx(d)].slice(0, 2)}</small><b>${d.getDate()}</b><span>${s.complete ? '✓' : any ? s.done + '/' + s.total : ''}</span></button>`; }).join('');
+  const meals = plannedMeals(p, c, di), done = l.meals || {};
+  return `<div class="row between"><div><h1>Check-in</h1><p class="mute">${fmtDate(k)} · tick what you completed</p></div>${dateBar(k, 'Day')}</div>
+  <div class="dstrip" role="group" aria-label="Last 14 days">${strip}</div>
+  <div class="card cbanner ${ds.complete ? 'ok' : ''}" style="margin-top:14px"><div class="row between" style="align-items:center"><div><h2 style="margin:0">${ds.complete ? '✓ Day complete' : `${ds.done} of ${ds.total} done`}</h2><p class="mute" style="margin:4px 0 0">${ds.complete ? 'Every meal and workout on the plan is ticked.' : 'Tick meals and workouts as you finish them.'}</p></div><div style="min-width:140px;flex:1;max-width:320px"><div class="track"><i style="width:${(ds.done / ds.total * 100).toFixed(0)}%;background:#20b26b"></i></div></div></div></div>
+  <div class="g2" style="margin-top:18px;align-items:start">
+    <div class="card"><h2>Diet</h2><ul class="list">${meals.map(m => `<li><label class="check ${done[m.slot] ? 'done' : ''}"><input type="checkbox" data-meal="${m.slot}" ${done[m.slot] ? 'checked' : ''}><span><span class="tag">${FP.slotLabel(p, m.slot)}</span><br><span class="t"><b>${esc(m.custom ? FP.plateName(m.custom) : m.item.name)}</b></span><br><small>${c.ed ? '' : m.kcal + ' kcal'}</small></span></label><span class="tag ${done[m.slot] ? 'okt' : ''}">${done[m.slot] ? 'Done' : 'Not yet'}</span></li>`).join('')}</ul></div>
+    <div class="card"><h2>Workout</h2><ul class="list">
+      ${ds.sess.rest ? `<li><label class="check ${l.wo ? 'done' : ''}"><input type="checkbox" id="woDone" ${l.wo ? 'checked' : ''}><span class="t"><b>Recovery walk</b><br><small>${esc(ds.sess.desc)}</small></span></label><span class="tag ${l.wo ? 'okt' : ''}">${l.wo ? 'Done' : 'Not yet'}</span></li>`
+      : ds.sess.double ? [['woDone', 'wo', 'Morning', ds.sess.am], ['wo2Done', 'wo2', 'Evening', ds.sess.pm]].map(([id, key, t, s]) => `<li><label class="check ${l[key] ? 'done' : ''}"><input type="checkbox" id="${id}" ${l[key] ? 'checked' : ''}><span class="t"><b>${t}: ${esc(s.title)}</b><br><small>45 min</small></span></label><span class="tag ${l[key] ? 'okt' : ''}">${l[key] ? 'Done' : 'Not yet'}</span></li>`).join('')
+      : `<li><label class="check ${l.wo ? 'done' : ''}"><input type="checkbox" id="woDone" ${l.wo ? 'checked' : ''}><span class="t"><b>${esc(ds.sess.title)}</b><br><small>${ds.sess.type === 'cardio' ? esc(ds.sess.desc) : p.minutes + ' min'}</small></span></label><span class="tag ${l.wo ? 'okt' : ''}">${l.wo ? 'Done' : 'Not yet'}</span></li>`}
+      ${c.extraMin ? `<li><label class="check ${l.extra ? 'done' : ''}"><input type="checkbox" id="xDone" ${l.extra ? 'checked' : ''}><span class="t"><b>Fat-burn cardio</b><br><small>${c.extraMin} min</small></span></label><span class="tag ${l.extra ? 'okt' : ''}">${l.extra ? 'Done' : 'Not yet'}</span></li>` : ''}
+    </ul><p class="mute" style="margin-top:8px"><a href="#plan">See the exercises</a></p></div>
+  </div>
+  <div class="g2" style="margin-top:18px;align-items:start">
+    <div class="card"><div class="row between"><h2>Extra activity</h2>${burn ? `<span class="tag okt">${burn} kcal burned</span>` : ''}</div>
+      <p class="mute">Walked to the market, played cricket, took the stairs? Add it here.</p>
+      <form id="walkF" class="frow"><select id="wkKind" aria-label="Activity" style="width:auto;flex:1 1 140px">${Object.entries(WALK_NAME).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select><input type="number" id="wkMin" min="1" max="600" placeholder="minutes" aria-label="Minutes"><button class="btn pri sm">Add</button></form>
+      ${(l.walks || []).length ? `<ul class="list" style="margin-top:8px">${l.walks.map(w => `<li><span class="tick on" aria-hidden="true">✓</span><span style="flex:1">${WALK_NAME[w.kind] || 'Activity'} · ${w.min} min</span><span>${Math.round((WALK_MET[w.kind] || 5) * 3.5 * p.weight / 200 * w.min)} kcal</span><button class="btn sm ghost" data-act="walkDel" data-id="${esc(w.id)}" aria-label="Remove">✕</button></li>`).join('')}</ul>` : ''}
+      ${burn && !c.ed ? `<p class="mute" style="margin-top:8px">Your food target stays ${n0(c.kcal)} kcal; the extra burn speeds up your progress.</p>` : ''}</div>
+    ${c.ed ? '<div class="card"><h2>Extra food</h2><p class="mute">Note anything extra in the daily notes below.</p></div>' : foodHTML(p, c, k).replace('<h2>Calories eaten</h2>', '<h2>Extra food & calories</h2>')}
+  </div>
+  <div class="card" style="margin-top:18px"><h2>Daily log</h2>
+    <div class="grid" style="gap:12px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+      <div><label class="f" for="lw">Weight (${imp() ? 'lb' : 'kg'})</label><input type="number" step="0.1" id="lw" value="${wOut(l.w)}" placeholder="optional"></div>
+      <div><label class="f" for="lsteps">Steps</label><input type="number" id="lsteps" value="${l.steps ?? ''}" placeholder="${c.steps}"></div>
+      <div><label class="f" for="lsleep">Sleep (h)</label><input type="number" step="0.5" id="lsleep" value="${l.sleep ?? ''}" placeholder="7.5"></div>
+    </div>
+    <label class="f">Water</label>
+    <div class="stepper"><button class="btn sm" data-act="water" data-d="-1" aria-label="One glass less">−</button><b>${wat}</b><button class="btn sm" data-act="water" data-d="1" aria-label="One glass more">+</button><span class="mute">of ${glasses} glasses</span></div>
+    <div class="glasses" aria-hidden="true">${Array.from({ length: glasses }, (_, i) => `<i class="${i < wat ? 'on' : ''}"></i>`).join('')}</div>
+    <label class="f">Energy</label>${radio('energy', l.energy || '', [[1, 'Very low'], [2, 'Low'], [3, 'OK'], [4, 'Good'], [5, 'Great']])}
+    <label class="f" for="lnotes">Notes</label><input type="text" id="lnotes" value="${esc(l.notes || '')}" placeholder="Cravings, pain, how the workout felt">
+  </div>`;
+}
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'walkF') return; e.preventDefault();
+  const min = Math.round(+$('#wkMin').value);
+  if (!(min > 0 && min <= 600)) { toast('Enter the minutes'); return; }
+  const l = logOf(editDate); l.walks = l.walks || []; l.walks.push({ id: Date.now().toString(36), kind: $('#wkKind').value, min });
+  save(); render(); toast('Activity added');
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'walkDel') { const l = logOf(editDate); l.walks = (l.walks || []).filter(w => w.id !== b.dataset.id); save(); render(); }
+  if (b.dataset.act === 'pickday') { editDate = b.dataset.k; render(); }
+  if (b.dataset.act === 'gotoday') { editDate = keyOf(); render(); }
+});
 
 // ---------- diet ----------
 function ayurHTML(p) {
@@ -1213,8 +1293,8 @@ function vProgress() {
     <div class="card"><h2>This week’s coaching</h2><p>${esc(weeklyInsight(c))}</p></div>
   </div>
   <div class="card" style="margin-top:18px"><h2>History</h2>
-  ${ks.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Date</th>${c.ed ? '' : '<th class="n">Weight</th>'}<th class="n">Water</th><th class="n">Steps</th><th class="n">Sleep</th><th>Meals</th><th>Workout</th><th></th></tr></thead><tbody>
-  ${ks.map(k => { const l = S.logs[k]; const ml = Object.values(l.meals || {}).filter(Boolean).length; return `<tr><td>${fmtDate(k)}</td>${c.ed ? '' : `<td class="n">${l.w ? wFmt(l.w) : ''}</td>`}<td class="n">${l.water || ''}</td><td class="n">${l.steps ? n0(l.steps) : ''}</td><td class="n">${l.sleep || ''}</td><td>${ml ? ml + ' followed' : ''}</td><td>${l.wo ? 'Done' : ''}</td><td class="n"><button class="btn sm ghost" data-act="logday" data-k="${k}">Edit</button> <button class="btn sm ghost" data-act="dellog" data-k="${k}" aria-label="Delete ${fmtDate(k)}">Delete</button></td></tr>`; }).join('')}
+  ${ks.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Date</th>${c.ed ? '' : '<th class="n">Weight</th>'}<th class="n">Water</th><th class="n">Steps</th><th class="n">Sleep</th><th>Meals</th><th>Workout</th><th>Day</th><th></th></tr></thead><tbody>
+  ${ks.map(k => { const l = S.logs[k]; const ml = Object.values(l.meals || {}).filter(Boolean).length; return `<tr><td>${fmtDate(k)}</td>${c.ed ? '' : `<td class="n">${l.w ? wFmt(l.w) : ''}</td>`}<td class="n">${l.water || ''}</td><td class="n">${l.steps ? n0(l.steps) : ''}</td><td class="n">${l.sleep || ''}</td><td>${ml ? ml + ' followed' : ''}</td><td>${l.wo ? 'Done' : ''}</td><td>${dayStatus(p, c, k).complete ? '<span class="tag okt">✓ Complete</span>' : ''}</td><td class="n"><button class="btn sm ghost" data-act="logday" data-k="${k}">Edit</button> <button class="btn sm ghost" data-act="dellog" data-k="${k}" aria-label="Delete ${fmtDate(k)}">Delete</button></td></tr>`; }).join('')}
   </tbody></table></div>` : '<p class="mute">No entries yet. Head to Today and log your first day.</p>'}</div>`;
 }
 let chartRO = null;
