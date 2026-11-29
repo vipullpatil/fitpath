@@ -1,4 +1,5 @@
-/* FitPath exercise animations: original stick-figure illustrations drawn as animated SVG. */
+/* FitPath exercise animations: original illustrated figures (animated SVG) with the target muscles highlighted.
+   Drawn from scratch for FitPath; no third-party artwork. */
 (function (G) {
   const FP = G.FP = G.FP || {};
   // Joints: h head, n neck/shoulders, p hips, k1/f1 near knee/foot, k2/f2 far knee/foot, e1/a1 near elbow/hand, e2/a2 far elbow/hand
@@ -22,6 +23,15 @@
       { h: [20, 100], n: [32, 102], p: [62, 104], k1: [62, 82], f1: [80, 82], k2: [82, 98], f2: [100, 100], e1: [20, 92], a1: [6, 90], e2: [36, 86], a2: [38, 72] }] },
     skip: { dur: 0.6, ground: 112, rope: true, poses: [{ h: [60, 26], n: [60, 38], p: [60, 68], k1: [63, 90], f1: [63, 112], k2: [57, 90], f2: [57, 112], e1: [70, 54], a1: [76, 66], e2: [50, 54], a2: [44, 66] },
       { h: [60, 20], n: [60, 32], p: [60, 62], k1: [63, 84], f1: [63, 104], k2: [57, 84], f2: [57, 104], e1: [70, 48], a1: [76, 60], e2: [50, 48], a2: [44, 60] }] },
+    bench: { dur: 2.4, eq: 'bench', ground: 112, poses: [
+      { h: [97, 74], n: [86, 78], p: [48, 80], k1: [28, 84], f1: [24, 112], k2: [30, 85], f2: [27, 112], e1: [86, 62], a1: [86, 46], e2: [84, 62], a2: [84, 46] },
+      { h: [97, 74], n: [86, 78], p: [48, 80], k1: [28, 84], f1: [24, 112], k2: [30, 85], f2: [27, 112], e1: [74, 88], a1: [84, 70], e2: [72, 88], a2: [82, 70] }] },
+    pulldown: { dur: 2.4, eq: 'cable', ground: 112, poses: [
+      { h: [56, 38], n: [54, 50], p: [50, 82], k1: [74, 82], f1: [74, 110], k2: [72, 83], f2: [72, 110], e1: [60, 34], a1: [62, 18], e2: [58, 34], a2: [60, 18] },
+      { h: [58, 38], n: [55, 50], p: [50, 82], k1: [74, 82], f1: [74, 110], k2: [72, 83], f2: [72, 110], e1: [48, 66], a1: [58, 54], e2: [46, 66], a2: [56, 54] }] },
+    legpress: { dur: 2.6, eq: 'sled', ground: 112, poses: [
+      { h: [24, 58], n: [32, 68], p: [52, 90], k1: [66, 62], f1: [84, 76], k2: [68, 63], f2: [86, 77], e1: [44, 86], a1: [54, 92], e2: [43, 87], a2: [53, 93] },
+      { h: [24, 58], n: [32, 68], p: [52, 90], k1: [76, 74], f1: [98, 64], k2: [78, 75], f2: [100, 65], e1: [44, 86], a1: [54, 92], e2: [43, 87], a2: [53, 93] }] },
     calf: { dur: 1.8, poses: [P({}), { h: [60, 20], n: [60, 32], p: [60, 62], k1: [62, 85], f1: [63, 110], k2: [58, 85], f2: [57, 110], e1: [62, 46], a1: [62, 60], e2: [58, 46], a2: [58, 60] }] },
     jack: { dur: 1.2, poses: [{ h: [60, 26], n: [60, 38], p: [60, 68], k1: [62, 90], f1: [63, 112], k2: [58, 90], f2: [57, 112], e1: [66, 52], a1: [68, 66], e2: [54, 52], a2: [52, 66] },
       { h: [60, 26], n: [60, 38], p: [60, 68], k1: [70, 90], f1: [78, 112], k2: [50, 90], f2: [42, 112], e1: [74, 28], a1: [82, 14], e2: [46, 28], a2: [38, 14] }] },
@@ -38,15 +48,35 @@
     }) }
   };
   FP.EX_FIG = {
-    legpress: 'squat', gobsquat: 'squat', bbsquat: 'squat', bwsquat: 'squat', sitstand: 'squat', splitsq: 'lunge', pistol: 'squat', sqreach: 'squat', burpee: 'squat',
-    rdl: 'hinge', dbbench: 'pushup', wallpush: 'pushup', inclpush: 'pushup', pushup: 'pushup', archer: 'pushup', bandpress: 'pushup', dips: 'press',
-    latpd: 'row', dbrow: 'row', cablerow: 'row', invrow: 'row', pullup: 'row', negpull: 'row', bandrow: 'row',
+    legpress: 'legpress', gobsquat: 'squat', bbsquat: 'squat', bwsquat: 'squat', sitstand: 'squat', splitsq: 'lunge', pistol: 'squat', sqreach: 'squat', burpee: 'squat',
+    rdl: 'hinge', dbbench: 'bench', wallpush: 'pushup', inclpush: 'pushup', pushup: 'pushup', archer: 'pushup', bandpress: 'pushup', dips: 'press',
+    latpd: 'pulldown', dbrow: 'row', cablerow: 'row', invrow: 'row', pullup: 'pulldown', negpull: 'pulldown', bandrow: 'row',
     ohp: 'press', pike: 'press', hswall: 'press', latraise: 'press', lunge: 'lunge', stepup: 'lunge', hipthrust: 'bridge', bridge: 'bridge',
     plank: 'plank', sidepl: 'plank', hollow: 'core', lsit: 'plank', deadbug: 'core', birddog: 'core', calf: 'calf', mclimb: 'climb', jacks: 'jack', stepjack: 'jack', march: 'walk'
   };
-  const SEG = [['n', 'p'], ['p', 'k2'], ['k2', 'f2'], ['n', 'e2'], ['e2', 'a2'], ['p', 'k1'], ['k1', 'f1'], ['n', 'e1'], ['e1', 'a1']];
+  // What each exercise holds: db dumbbell, bar barbell plate
+  const HOLD = { gobsquat: 'db', rdl: 'db', dbbench: 'db', dbrow: 'db', ohp: 'db', latraise: 'db', bbsquat: 'bar' };
+  // Highlighted muscles per movement: [segment, from, to] along a body part, or [joint] for round muscles
+  const MUS = {
+    squat: [['p', 'k1', .5, .92], ['glute'], ['p', 'k2', .5, .92]], lunge: [['p', 'k1', .5, .92], ['glute'], ['p', 'k2', .5, .92]], legpress: [['p', 'k1', .5, .92], ['glute'], ['p', 'k2', .5, .92]],
+    hinge: [['glute'], ['p', 'k1', .5, .9], ['n', 'p', .6, .95]], bridge: [['glute'], ['p', 'k1', .5, .88]],
+    bench: [['n', 'p', .05, .38], ['n', 'e1', .1, .9], ['delt']], pushup: [['n', 'p', .05, .38], ['n', 'e1', .1, .9], ['delt']],
+    row: [['n', 'p', .1, .62], ['n', 'e1', .15, .9]], pulldown: [['n', 'p', .1, .62], ['n', 'e1', .15, .9]],
+    press: [['delt'], ['n', 'e1', .15, .9], ['n', 'e2', .15, .9]], plank: [['n', 'p', .45, .92]], core: [['n', 'p', .45, .92]],
+    calf: [['k1', 'f1', .1, .6], ['k2', 'f2', .1, .6]], climb: [['n', 'p', .45, .92], ['p', 'k1', .5, .92]],
+    jack: [['p', 'k1', .5, .92], ['delt']], skip: [['k1', 'f1', .1, .6], ['k2', 'f2', .1, .6]],
+    run: [['p', 'k1', .5, .92], ['k1', 'f1', .1, .6]], walk: [['p', 'k1', .5, .92]], cycle: [['p', 'k1', .5, .92], ['k1', 'f1', .1, .6]]
+  };
+  FP.FIG_MUSCLES = { squat: 'Quads, glutes', lunge: 'Quads, glutes, balance', legpress: 'Quads, glutes', hinge: 'Hamstrings, glutes, lower back', bridge: 'Glutes, hamstrings',
+    bench: 'Chest, triceps, front shoulders', pushup: 'Chest, triceps, shoulders, core', row: 'Back (lats), biceps', pulldown: 'Back (lats), biceps', press: 'Shoulders, triceps',
+    plank: 'Core', core: 'Core, deep abs', calf: 'Calves', climb: 'Core, legs, heart', jack: 'Whole body, heart', skip: 'Calves, heart', run: 'Legs, heart and lungs', walk: 'Legs, heart', cycle: 'Quads, heart and lungs' };
+
+  const C = { skin: '#e0a27a', skin2: '#b9785a', line: '#2b1d16', shorts: '#2c3340', shorts2: '#1f242e', mus: '#e2553b', hair: '#2a2421', steel: '#6b7380', plate: '#2a2e35' };
+  const W = { torso: 19, thigh: 13, shin: 9.5, upper: 9, fore: 7.5 };
   const r1 = v => Math.round(v * 10) / 10;
-  FP.figure = (name, label) => {
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+  FP.figure = (name, label, exId) => {
     const f = F[name] || F.walk;
     const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const poses = f.poses.length === 2 ? [f.poses[0], f.poses[1], f.poses[0]] : f.poses.concat([f.poses[0]]);
@@ -54,13 +84,39 @@
     const spl = poses.slice(1).map(() => '.45 0 .55 1').join(';');
     const an = (attr, vals) => still ? '' : `<animate attributeName="${attr}" values="${vals.join(';')}" keyTimes="${kt}" calcMode="spline" keySplines="${spl}" dur="${f.dur}s" repeatCount="indefinite"/>`;
     const p0 = f.poses[0];
-    const line = ([a, b], far) => `<line x1="${p0[a][0]}" y1="${p0[a][1]}" x2="${p0[b][0]}" y2="${p0[b][1]}" style="stroke:${far ? 'var(--fig2)' : 'var(--fig)'}" stroke-width="${a === 'n' && b === 'p' ? 9 : 7}" stroke-linecap="round">${an('x1', poses.map(q => r1(q[a][0])))}${an('y1', poses.map(q => r1(q[a][1])))}${an('x2', poses.map(q => r1(q[b][0])))}${an('y2', poses.map(q => r1(q[b][1])))}</line>`;
+    // a segment between two (possibly interpolated) points, animated across poses
+    const seg = (A, B, color, w, t0 = 0, t1 = 1, extra = '') => {
+      const pa = q => lerp(q[A], q[B], t0), pb = q => lerp(q[A], q[B], t1);
+      return `<line x1="${r1(pa(p0)[0])}" y1="${r1(pa(p0)[1])}" x2="${r1(pb(p0)[0])}" y2="${r1(pb(p0)[1])}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"${extra}>${an('x1', poses.map(q => r1(pa(q)[0])))}${an('y1', poses.map(q => r1(pa(q)[1])))}${an('x2', poses.map(q => r1(pb(q)[0])))}${an('y2', poses.map(q => r1(pb(q)[1])))}</line>`;
+    };
+    const dot = (getter, r, color, extra = '') => `<circle r="${r}" cx="${r1(getter(p0)[0])}" cy="${r1(getter(p0)[1])}" fill="${color}"${extra}>${an('cx', poses.map(q => r1(getter(q)[0])))}${an('cy', poses.map(q => r1(getter(q)[1])))}</circle>`;
+    const limb = (A, B, w, far) => seg(A, B, C.line, w + 2.6) + seg(A, B, far ? C.skin2 : C.skin, w);
     const ground = f.ground || 112;
-    const bike = f.bike ? `<g style="stroke:var(--fig2)" stroke-width="3" fill="none"><circle cx="30" cy="96" r="15"/><circle cx="96" cy="96" r="15"/><path d="M30 96 L52 64 L62 92 L30 96 M52 64 L88 56 L96 96 M62 92 L88 56 M48 62 L58 62 M88 56 L92 50"/></g>` : '';
-    const wt = f.weight ? `<rect x="${p0.a1[0] - 7}" y="${p0.a1[1] - 3}" width="14" height="6" rx="2" style="fill:var(--acc)">${an('x', poses.map(q => r1(q.a1[0] - 7)))}${an('y', poses.map(q => r1(q.a1[1] - 3)))}</rect>` : '';
-    const rope = f.rope ? `<path d="M44 66 Q60 120 76 66" fill="none" style="stroke:var(--acc)" stroke-width="2.5">${still ? '' : `<animate attributeName="d" values="M44 66 Q60 122 76 66;M44 62 Q60 -8 76 62;M44 66 Q60 122 76 66" dur="${f.dur}s" repeatCount="indefinite"/>`}</path>` : '';
-    return `<svg class="figsvg" viewBox="0 0 120 120" role="img" aria-label="${label || name} demonstration"><rect x="4" y="${ground}" width="112" height="3" rx="1.5" style="fill:var(--line)"/>${bike}
-      ${SEG.slice(0, 5).map(s => line(s, true)).join('')}${SEG.slice(5).map(s => line(s, false)).join('')}
-      <circle r="8" cx="${p0.h[0]}" cy="${p0.h[1]}" style="fill:var(--fig)">${an('cx', poses.map(q => r1(q.h[0])))}${an('cy', poses.map(q => r1(q.h[1])))}</circle>${wt}${rope}</svg>`;
+    // equipment behind the body
+    let back = '';
+    if (f.eq === 'bench') back += `<rect x="30" y="84" width="72" height="7" rx="3" fill="${C.plate}"/><rect x="40" y="91" width="4" height="21" fill="${C.steel}"/><rect x="88" y="91" width="4" height="21" fill="${C.steel}"/><path d="M104 112 V30 M110 112 V30 M104 44 h10" stroke="#9aa1aa" stroke-width="3" fill="none"/>`;
+    if (f.eq === 'cable') back += `<path d="M30 112 V4 H92" stroke="#9aa1aa" stroke-width="3" fill="none"/><rect x="38" y="84" width="30" height="6" rx="3" fill="${C.plate}"/><rect x="66" y="74" width="16" height="7" rx="3" fill="${C.plate}"/>`;
+    if (f.eq === 'sled') back += `<path d="M14 66 L40 100 L64 100" stroke="${C.plate}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M60 104 L112 40" stroke="#9aa1aa" stroke-width="4"/>`;
+    const bike = f.bike ? `<g stroke="#8a919b" stroke-width="3" fill="none"><circle cx="30" cy="96" r="15"/><circle cx="96" cy="96" r="15"/><path d="M30 96 L52 64 L62 92 L30 96 M52 64 L88 56 L96 96 M62 92 L88 56 M48 62 L58 62 M88 56 L92 50"/></g>` : '';
+    // body: far side, torso, near side
+    let body = limb('p', 'k2', W.thigh, 1) + limb('k2', 'f2', W.shin, 1) + limb('n', 'e2', W.upper, 1) + limb('e2', 'a2', W.fore, 1);
+    body += seg('n', 'p', C.line, W.torso + 2.6) + seg('n', 'p', C.skin, W.torso);
+    body += seg('n', 'p', C.shorts, W.torso, .82, 1) + seg('p', 'k2', C.shorts2, W.thigh, 0, .45);
+    body += limb('p', 'k1', W.thigh, 0) + seg('p', 'k1', C.shorts, W.thigh, 0, .48) + limb('k1', 'f1', W.shin, 0);
+    // highlighted muscles
+    const mus = (MUS[name] || []).map(m => m[0] === 'glute' ? dot(q => lerp(q.p, q.n, .06), 7, C.mus, ' opacity=".9"')
+      : m[0] === 'delt' ? dot(q => lerp(q.n, q.e1, .12), 6, C.mus, ' opacity=".9"')
+      : seg(m[0], m[1], C.mus, (m[0] === 'n' && m[1] === 'p' ? W.torso : m[0] === 'p' ? W.thigh : m[0][0] === 'k' ? W.shin : W.upper) - 3.5, m[2], m[3], ' opacity=".9"')).join('');
+    const arms = limb('n', 'e1', W.upper, 0) + limb('e1', 'a1', W.fore, 0);
+    const head = dot(q => q.h, 9.5, C.line) + dot(q => q.h, 8, C.skin) + dot(q => [q.h[0] - 1, q.h[1] - 3], 6, C.hair);
+    // weights in the hands
+    const hold = HOLD[exId] || (f.weight ? 'db' : '');
+    const wt = hold === 'db' ? `<g>${dot(q => [q.a1[0] - 6, q.a1[1]], 4.5, C.plate)}${dot(q => [q.a1[0] + 6, q.a1[1]], 4.5, C.plate)}${seg('a1', 'a1', C.steel, 3)}</g>`
+      : (hold === 'bar' || name === 'bench' && exId !== 'dbbench') ? dot(q => q.a1, 12, C.plate) + dot(q => q.a1, 3, C.steel) : '';
+    const rope = f.rope ? `<path d="M44 66 Q60 120 76 66" fill="none" stroke="#e2553b" stroke-width="2.5">${still ? '' : `<animate attributeName="d" values="M44 66 Q60 122 76 66;M44 62 Q60 -8 76 62;M44 66 Q60 122 76 66" dur="${f.dur}s" repeatCount="indefinite"/>`}</path>` : '';
+    const cableLine = f.eq === 'cable' ? `<line x1="${p0.a1[0]}" y1="${p0.a1[1]}" x2="62" y2="4" stroke="#8a919b" stroke-width="1.5">${an('x1', poses.map(q => q.a1[0]))}${an('y1', poses.map(q => q.a1[1]))}</line>` + seg('a1', 'a2', '#6b7380', 3) : '';
+    const plateSled = f.eq === 'sled' ? `<line x1="${p0.f1[0] + 3}" y1="${p0.f1[1] - 14}" x2="${p0.f1[0] + 10}" y2="${p0.f1[1] + 6}" stroke="${C.plate}" stroke-width="5" stroke-linecap="round">${an('x1', poses.map(q => q.f1[0] + 3))}${an('y1', poses.map(q => q.f1[1] - 14))}${an('x2', poses.map(q => q.f1[0] + 10))}${an('y2', poses.map(q => q.f1[1] + 6))}</line>` : '';
+    return `<svg class="figsvg" viewBox="0 0 120 120" role="img" aria-label="${label || name} demonstration${FP.FIG_MUSCLES[name] ? ', works ' + FP.FIG_MUSCLES[name].toLowerCase() : ''}">
+      <ellipse cx="60" cy="${ground + 2}" rx="52" ry="4" fill="rgba(0,0,0,.08)"/>${back}${bike}${cableLine}${body}${mus}${arms}${head}${wt}${plateSled}${rope}</svg>`;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
