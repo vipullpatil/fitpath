@@ -1,10 +1,24 @@
 {
+  "id": "./",
   "name": "FitPath Coach",
   "short_name": "FitPath",
-  "description": "Personal diet, workout and progress coach",
+  "description": "Personal diet, workout and progress coach built around your health, food and lifestyle.",
   "start_url": "./#today",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#faf9f6",
-  "theme_color": "#121417",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "orientation": "any",
+  "background_color": "#07090c",
+  "theme_color": "#07090c",
+  "categories": ["health", "fitness", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Today", "url": "./#today", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Check-in", "url": "./#track", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Workout", "url": "./#workout", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
 }

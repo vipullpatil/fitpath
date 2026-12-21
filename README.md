@@ -109,3 +109,20 @@ Add `http://localhost:3000` to Supabase's Redirect URLs to sign in locally.
 - Targets below a healthy BMI are blocked. Under-18s, pregnancy, an overactive thyroid and an underweight BMI get maintenance calories.
 - Users who select an eating disorder see no calorie numbers or weight targets, and the coach is told not to discuss them.
 - Joint, back, heart and blood-pressure conditions remove high-impact moves, heavy spinal loading or maximal efforts.
+
+## Install FitPath as an app (free, no store, no subscription)
+
+FitPath is a Progressive Web App: it installs from the website, opens full-screen with its own icon, and works offline.
+
+- **iPhone / iPad:** open https://vipullpatil.github.io/fitpath/ in Safari → Share → **Add to Home Screen** → Add.
+- **Android:** open the link in Chrome → ⋮ menu → **Install app**.
+- **Mac:** Safari → File → **Add to Dock**. **Windows / Mac Chrome or Edge:** the install icon in the address bar.
+
+The download button in the top bar shows these steps on each device.
+
+### Optional: an Android APK file (free)
+1. Go to https://www.pwabuilder.com and enter `https://vipullpatil.github.io/fitpath/`.
+2. Choose **Package for stores → Android → Generate package** (free, no account needed).
+3. Download the zip, then upload the `.apk` to this repo's **Releases** page so friends can download and install it (they need to allow "Install unknown apps").
+
+Publishing in the stores costs money: Google Play charges a one-time $25 developer fee, and the Apple App Store needs a $99/year developer membership. The home-screen install above gives the same app on iPhone for free.

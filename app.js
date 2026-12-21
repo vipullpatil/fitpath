@@ -146,7 +146,7 @@ function vSignIn() {
     <p>Sign in to get your personal diet, workouts, daily tracker, medical-report reader and coach. Your data is private to your account and syncs across your devices.</p>
     <div class="card" style="margin-top:16px">
       ${signMsg ? `<div class="note blue" role="status">${esc(signMsg)}</div>` : `<form id="signf"><label class="f" for="semail" style="margin-top:0">Email</label>
-      <div class="row"><input type="text" id="semail" inputmode="email" autocomplete="email" placeholder="you@example.com" style="flex:1"><button class="btn pri">Email me a sign-in link</button></div>
+      <div class="row"><input type="email" id="semail" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="you@example.com" style="flex:1"><button class="btn pri">Email me a sign-in link</button></div>
       <p class="err" id="serr" role="alert"></p></form>`}
       ${CL().google ? '<button class="btn" data-act="google" style="width:100%">Continue with Google</button>' : ''}
       <p class="mute" style="margin-top:10px">No password needed. By continuing you agree to the <a href="privacy.html">privacy notice</a>.</p>
@@ -193,6 +193,7 @@ function vWelcome() {
     <p>Tell FitPath about your body, health conditions, food habits, country, budget and what exercise you can do. You get a daily diet, a weekly workout and a tracker that keeps you honest, plus a coach you can ask anything.</p>
     <div class="row" style="margin-top:14px"><a class="btn pri" href="#setup" style="text-decoration:none;display:inline-flex;align-items:center">${dbRef ? 'Continue with my account' : 'Sign up and start'}</a>
     <span class="mute">${dbRef ? 'You are signed in. Your plan and logs sync across your devices.' : 'Takes about 3 minutes.'}</span></div>
+    ${window.FPInstall && !FPInstall.standalone() ? '<p style="margin-top:14px"><button class="btn" data-act="install">Get the free app for iPhone & Android</button></p>' : ''}
   </div>${heroPic()}</section>
   <div class="feat">
     <div class="ptile" style="${bgv('thali')}"><h3>Diet for your plate</h3><p class="mute">Vegetarian, Jain, vegan, eggetarian or non-veg; local dishes from your country; portions sized to your calorie target and budget.</p></div>
@@ -1401,6 +1402,8 @@ function vMe() {
     ['Skin & hair', esc([...(p.skin || []).map(k => FP.SKIN[k].name), ...(p.hair || []).map(k => FP.HAIR[k].name)].join(', ') || 'No concerns'), 4],
     ['Exercise', `${esc(p.abilities.join(', '))}; ${p.days} × ${p.twoADay ? '2 × 45' : p.minutes} min${p.twoADay ? ' (twice a day)' : ''}; access: ${esc(p.access.join(', ') || 'none')}`, 5]
   ];
+  const appCard = window.FPInstall ? `<div class="card" style="margin-top:18px">${FPInstall.html()}</div>`
+    : `<div class="card" style="margin-top:18px"><h3>Get the app</h3><p class="mute">Open <b>vipullpatil.github.io/fitpath</b> on your phone to install FitPath free on iPhone or Android.</p></div>`;
   return `<h1>Profile</h1>
   <div class="card"><table class="stack"><thead><tr><th>Section</th><th>Details</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="n"><button class="btn sm" data-act="edit" data-step="${r[2]}">Edit</button></td></tr>`).join('')}</tbody></table>
   <p class="mute">Changing any detail rebuilds your diet and workout plan. Your logs are kept.</p></div>
@@ -1408,7 +1411,7 @@ function vMe() {
     <div class="card"><h3>Account</h3><p>${cloudOn ? `Signed in as <b>${esc(account && account.name)}</b>. Your data syncs across your devices.` : dbRef ? 'Signed in with your Claude account. Your data syncs across devices.' : 'Saved in this browser on this device.'}</p>
       <div class="row"><button class="btn" data-act="units">Use ${imp() ? 'kg / cm' : 'lb / ft'}</button><button class="btn" data-act="signout">Sign out</button></div></div>
     <div class="card"><h3>${cloudOn ? 'Delete account' : 'Start over'}</h3><p class="mute">${cloudOn ? 'Permanently delete your account, profile, reports and logs.' : 'Delete your profile and all logs.'}</p><button class="btn" data-act="reset">Delete my data</button></div>
-  </div>`;
+  </div>${appCard}`;
 }
 
 // ---------- boot ----------
