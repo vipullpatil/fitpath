@@ -149,8 +149,17 @@ const wIn = v => v === '' || v == null ? null : imp() ? +v / 2.20462 : +v;
 const wOut = kg => kg == null ? '' : imp() ? (kg * 2.20462).toFixed(1) : (+kg).toFixed(1);
 const n0 = n => Math.round(n).toLocaleString();
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2200); }
-function modal(html) { $('#modalBody').innerHTML = html; $('#modal').classList.add('on'); }
-function closeModal() { $('#modal').classList.remove('on'); }
+// Pop-ups: close with ✕, by tapping outside, with Escape, or with the phone's Back gesture
+function modalState() { try { if (!(history.state && history.state.fpModal)) history.pushState({ fpModal: 1 }, ''); } catch (e) {} }
+function modal(html) { $('#modalBody').innerHTML = html; const m = $('#modal'); m.classList.add('on'); m.scrollTop = 0; modalState(); }
+function closeModal() {
+  const m = $('#modal'); m.classList.remove('on', 'wide', 'playing');
+  if (typeof stopPlayer === 'function') stopPlayer();
+  try { if (history.state && history.state.fpModal) history.replaceState(null, ''); } catch (e) {}
+}
+window.addEventListener('popstate', () => { const m = $('#modal'); if (m.classList.contains('on')) { if (typeof stopPlayer === 'function') stopPlayer(); m.classList.remove('on', 'wide', 'playing'); BLD = null; } });
+document.addEventListener('click', e => { if (e.target.id === 'modal' && !(typeof PL !== 'undefined' && PL)) { BLD = null; closeModal(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').classList.contains('on')) { BLD = null; closeModal(); } });
 const plan = () => FP.calc(S.profile);
 const weekNo = () => S.start ? Math.floor((Date.now() - parseKey(S.start)) / 6048e5) + 1 : 1;
 const logOf = k => S.logs[k] || (S.logs[k] = {});
@@ -165,10 +174,28 @@ function hasLog(k) { const l = S.logs[k]; return !!l && (l.w || l.water || l.ste
 
 // ---------- nav ----------
 const VIEWS = [['today', 'Today'], ['plan', 'Day plan'], ['track', 'Check-in'], ['diet', 'Diet'], ['workout', 'Workout'], ['glow', 'Skin & hair'], ['hard', '75 Hard'], ['health', 'Health & coach'], ['progress', 'Progress'], ['me', 'Profile']];
+const TAB_ICON = {
+  today: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', plan: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  track: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>', workout: '<path d="M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'
+};
+const TABS = [['today', 'Today'], ['plan', 'Plan'], ['track', 'Check-in'], ['workout', 'Workout']];
 function nav(view) {
   $('#nav').innerHTML = S.profile ? VIEWS.map(([id, t]) => `<a href="#${id}" ${id === view ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
-  $('#acct').textContent = account && account.name ? account.name : dbRef ? 'Signed in' : S.profile ? 'Saved on this device' : '';
+  const nm = account && account.name ? account.name : S.profile && S.profile.name ? S.profile.name : '';
+  $('#acct').innerHTML = S.profile ? `<a href="#me" class="me ${view === 'me' ? 'on' : ''}" aria-label="Profile: edit your info"><i>${esc((nm || '?').trim().charAt(0).toUpperCase())}</i><span>${esc(nm || 'Profile')}</span></a>` : '';
+  const tb = $('#tabbar'); if (!tb) return;
+  const inMore = S.profile && !TABS.some(t => t[0] === view);
+  tb.innerHTML = S.profile ? TABS.map(([id, t]) => `<a href="#${id}" ${id === view ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[id]}</svg><span>${t}</span></a>`).join('')
+    + `<button type="button" data-act="more" ${inMore ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON.more}</svg><span>More</span></button>` : '';
+  document.body.classList.toggle('hastabs', !!S.profile);
 }
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-act="more"]')) return;
+  const cur = (location.hash || '#today').slice(1);
+  modal(`<div class="row between mhead" style="flex-wrap:nowrap"><h2 style="margin:0">Menu</h2><button class="btn sm xbtn" data-act="close" aria-label="Close">✕ Close</button></div>
+    <div class="moregrid">${VIEWS.map(([id, t]) => `<a href="#${id}" class="${id === cur ? 'on' : ''}">${t === 'Profile' ? 'Profile · edit my info' : t}</a>`).join('')}</div>`);
+});
 function render() {
   if (!cloudReady) { $('#app').innerHTML = '<p class="mute">Loading your coach…</p>'; return; }
   if (cloudOn && !CL().user) { nav('signin'); $('#app').innerHTML = vSignIn(); return; }
@@ -185,7 +212,7 @@ function render() {
   if (v === 'progress') drawChart();
   if (v === 'health') { const c = $('#chat'); if (c) c.scrollTop = c.scrollHeight; }
 }
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { if ($('#modal').classList.contains('on')) { BLD = null; closeModal(); } render(); window.scrollTo(0, 0); });
 
 // move var() colour attributes into style so every browser resolves them
 const sv = str => str.replace(/<([a-z]+)([^>]*?)(\/?)>/gi, (m, tag, attrs, sl) => {
@@ -647,7 +674,7 @@ function plannedMeals(p, c, day) {
 function openBuilder(mode, slot, day) {
   const p = S.profile, existing = mode === 'plan' ? ((S.custom || {})[day + slot] || []) : [];
   BLD = { mode, slot: slot || FP.slotsFor(p)[0], day, cat: 'bread', q: '', qty: Object.fromEntries(existing) };
-  $('#modal').classList.add('wide'); renderBuilder(); $('#modal').classList.add('on');
+  $('#modal').classList.add('wide'); renderBuilder(); $('#modal').classList.add('on'); modalState();
 }
 function bItems() { return Object.entries(BLD.qty).filter(([, q]) => q > 0); }
 function bListHTML() {
@@ -711,9 +738,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && BLD) close
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act="figzoom"]'); if (!b) return;
-  const id = b.dataset.id, ex = FP.EX[id]; if (!ex) return;
-  modal(`<div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><h2 style="margin:0">${esc(ex[0])}</h2><button class="btn sm ghost" data-act="close" aria-label="Close">✕</button></div>
-    <div class="zoomgrid"><div class="fig-zoom">${mediaEl(id, ex[0], 'media') || FP.figure(FP.EX_FIG[id] || 'walk', ex[0], id)}</div><div class="mm-zoom">${FP.muscleMap(id, { labels: true })}</div></div>
+  const id = b.dataset.id, MODES = { run: ['Running', 'Run tall with relaxed shoulders, land softly under your hips, and keep a pace you could talk at (unless it’s an interval).'], walk: ['Brisk walking', 'Walk fast enough to breathe harder but still talk. Swing your arms and take quick, short steps.'], cycle: ['Cycling', 'Seat high enough that your knee is slightly bent at the bottom; keep a steady cadence.'], swim: ['Swimming', 'Long, relaxed strokes; breathe every 2–3 strokes; rest at the wall when you need to.'], skip: ['Skipping', 'Small jumps on the balls of your feet, elbows close, turn the rope with your wrists.'] };
+  const ex = FP.EX[id] ? FP.EX[id] : MODES[id] ? [MODES[id][0], MODES[id][1], 'none', []] : null; if (!ex) return;
+  const fig = FP.EX[id] ? (mediaEl(id, ex[0], 'media') || FP.figure(FP.EX_FIG[id] || 'walk', ex[0], id)) : FP.figure(id, ex[0]);
+  modal(`<div class="row between mhead" style="flex-wrap:nowrap;align-items:flex-start"><h2 style="margin:0">${esc(ex[0])}</h2><button class="btn sm xbtn" data-act="close" aria-label="Close">✕ Close</button></div>
+    <div class="zoomgrid"><div class="fig-zoom">${fig}</div><div class="mm-zoom">${FP.muscleMap(id, { labels: true })}</div></div>
     ${worksHTML(id)}<p class="mute" style="font-size:13px;margin:6px 0 0"><span class="mt p">Main muscles</span> <span class="mt s">Helping muscles</span></p><p style="margin-top:10px">${esc(ex[1])}</p>`);
 });
 // ---------- today ----------
@@ -785,7 +814,7 @@ function worksHTML(id) {
   const m = FP.musclesOf(id); if (!m) return '';
   return `<div class="works">${m.p.map(k => `<span class="mt p">${FP.MUSCLE_NAMES[k]}</span>`).join('')}${m.s.map(k => `<span class="mt s">${FP.MUSCLE_NAMES[k]}</span>`).join('')}</div>`;
 }
-function leadHTML(L) { return `<div class="row lead" style="align-items:center;flex-wrap:nowrap"><div class="fig-ex big">${mediaEl(L.mode, L.title, 'media') || FP.figure(L.mode, L.title)}</div><div style="flex:1"><b>${esc(L.title)}</b><br><span>${esc(L.desc)}</span>${worksHTML(L.mode)}</div><div class="mm-sm">${FP.muscleMap(L.mode)}</div></div>`; }
+function leadHTML(L) { return `<div class="row lead" style="align-items:center;flex-wrap:nowrap"><button type="button" class="fig-ex big" data-act="figzoom" data-id="${esc(L.mode)}" aria-label="Show ${esc(L.title)} larger">${mediaEl(L.mode, L.title, 'media') || FP.figure(L.mode, L.title)}</button><div style="flex:1"><b>${esc(L.title)}</b><br><span>${esc(L.desc)}</span>${worksHTML(L.mode)}</div><div class="mm-sm">${FP.muscleMap(L.mode)}</div></div>`; }
 function sessionHTML(s) {
   if (s.double) return `<div class="dbl"><p class="when">${S.profile && S.profile.twoOrder === 'gymAM' ? 'Morning · indoor' : 'Morning · outdoor'}</p>${sessionHTML(s.am)}</div><div class="dbl"><p class="when">${S.profile && S.profile.twoOrder === 'gymAM' ? 'Evening · outdoor' : 'Evening · indoor'}</p>${sessionHTML(s.pm)}</div>`;
   if (s.rest) return `<div class="row" style="align-items:center;flex-wrap:nowrap"><div class="fig-ex big">${FP.figure('walk', 'Walking')}</div><p style="margin:0"><b>${s.title}</b><br>${s.desc}</p></div>`;
@@ -898,11 +927,11 @@ function myWeek(p) {
 }
 function dayStatus(p, c, k) {
   const l = S.logs[k] || {}, sess = myWeek(p).days[dayIdx(parseKey(k))];
-  const items = plannedMeals(p, c, dayIdx(parseKey(k))).map(m => [FP.slotLabel(p, m.slot), !!(l.meals || {})[m.slot], 'meal']);
-  if (sess.rest) items.push(['Recovery walk', !!l.wo, 'move']);
-  else if (sess.double) items.push(['Morning workout', !!l.wo, 'move'], ['Evening workout', !!l.wo2, 'move']);
-  else items.push(['Workout', !!l.wo, 'move']);
-  if (c.extraMin) items.push([`Fat-burn cardio (${c.extraMin} min)`, !!l.extra, 'move']);
+  const items = plannedMeals(p, c, dayIdx(parseKey(k))).map(m => [FP.slotLabel(p, m.slot), !!(l.meals || {})[m.slot], 'meal', 'meal:' + m.slot]);
+  if (sess.rest) items.push(['Recovery walk', !!l.wo, 'move', 'wo']);
+  else if (sess.double) items.push(['Morning workout', !!l.wo, 'move', 'wo'], ['Evening workout', !!l.wo2, 'move', 'wo2']);
+  else items.push(['Workout', !!l.wo, 'move', 'wo']);
+  if (c.extraMin) items.push([`Fat-burn cardio (${c.extraMin} min)`, !!l.extra, 'move', 'extra']);
   const done = items.filter(x => x[1]).length;
   return { items, done, total: items.length, complete: done === items.length, sess };
 }
@@ -940,7 +969,7 @@ function vToday() {
   <div class="g2" style="margin-top:18px">
     <div class="card"><div class="row between"><h2>Today’s checklist</h2><span class="tag ${ds.complete ? 'okt' : ''}">${ds.done} of ${ds.total} done</span></div>
       <div class="track" style="margin:8px 0 12px"><i style="width:${(ds.done / ds.total * 100).toFixed(0)}%;background:#20b26b"></i></div>
-      <ul class="list">${ds.items.map(([t, d]) => `<li><span class="tick ${d ? 'on' : ''}" aria-hidden="true">${d ? '✓' : ''}</span><span style="flex:1" class="${d ? 'mute' : ''}">${esc(t)}</span><span class="tag ${d ? 'okt' : ''}">${d ? 'Done' : 'To do'}</span></li>`).join('')}</ul>
+      <ul class="list ckl">${ds.items.map(([t, d, , key]) => `<li><label class="check ${d ? 'done' : ''}"><input type="checkbox" data-ck="${key}" ${d ? 'checked' : ''}><span style="flex:1"><span class="t">${esc(t)}</span></span><span class="tag ${d ? 'okt' : ''}">${d ? 'Done' : 'Tap when done'}</span></label></li>`).join('')}</ul>
       <div class="row" style="margin-top:12px"><a class="btn pri" href="#track" style="text-decoration:none">Open check-in</a><a class="btn" href="#plan" style="text-decoration:none">See today’s plan</a></div></div>
     <div class="card"><h2>Up next</h2>
       ${next ? `<p class="mute" style="margin-bottom:4px">${next[2] === 'meal' ? 'Meal' : 'Movement'}</p><p style="font-size:20px;font-weight:700;margin-top:0">${esc(next[0])}</p>${next[2] === 'meal' ? (() => { const m = plannedMeals(p, c, dayIdx()).find(x => FP.slotLabel(p, x.slot) === next[0]); return m ? `<p>${esc(m.custom ? FP.plateName(m.custom) : m.item.name)}</p>` : ''; })() : `<p>${esc(ds.sess.rest ? ds.sess.title : ds.sess.double ? (next[0].startsWith('Evening') ? ds.sess.pm.title : ds.sess.am.title) : ds.sess.title || '')}</p>`}` : '<p style="font-size:20px;font-weight:700">All done for today.</p><p class="mute">Log any extra walk or food on the check-in page.</p>'}
@@ -1253,7 +1282,7 @@ function startPlayer(title, steps, meta) {
   PL = { title, steps, i: 0, left: steps[0].secs || 0, end: 0, paused: true, started: Date.now(), activeMs: 0, last: Date.now(), lifts: {}, meta, voice: S.voice !== false };
   try { PL.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
   try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { PL && (PL.lock = l); }).catch(() => {}); } catch (e) {}
-  $('#modal').classList.add('wide', 'on', 'playing'); go(0, true);
+  $('#modal').classList.add('wide', 'on', 'playing'); modalState(); go(0, true);
   clearInterval(PL.tick); PL.tick = setInterval(tick, 250);
 }
 const beep = (f = 880, d = 0.12) => { try { const ac = PL.ac; if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.value = 0.15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {} };
@@ -1312,7 +1341,7 @@ function saveLift() {
   const w = parseFloat(kg.value), r = parseInt(rp.value || String(s.reps).match(/\d+/g).pop(), 10);
   if (w > 0) (PL.lifts[s.id] = PL.lifts[s.id] || []).push({ kg: w, reps: r || 0 });
 }
-function stopPlayer() { $('#modal').classList.remove('playing'); if (!PL) return; clearInterval(PL.tick); try { PL.lock && PL.lock.release(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} PL = null; }
+function stopPlayer() { if (!PL) return; $('#modal').classList.remove('playing'); clearInterval(PL.tick); try { PL.lock && PL.lock.release(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} PL = null; }
 function finishPlayer(early) {
   const mins = Math.max(1, Math.round(PL.activeMs / 60000)), kg = latestW() || S.profile.weight;
   const met = PL.meta.met || 5, kcal = Math.round(met * 3.5 * kg / 200 * mins);
@@ -1362,7 +1391,7 @@ document.addEventListener('click', e => {
   if (a === 'libmore') { LIB.n += 18; const y = scrollY; render(); scrollTo(0, y); }
 });
 // leaving the player by tapping outside or pressing Escape keeps nothing running
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && PL) { stopPlayer(); closeModal(); $('#modal').classList.remove('wide'); } });
+
 
 // ---------- health & coach ----------
 function md(t) {
@@ -1695,6 +1724,13 @@ function weeklyInsight(c) {
   }
   return Math.abs(ch) < 0.3 ? 'Weight is steady. Great maintenance.' : 'Your weight moved more than 0.3 kg this week; check portions and activity.';
 }
+document.addEventListener('change', e => {
+  const key = e.target.dataset && e.target.dataset.ck; if (!key) return;
+  const l = logOf(keyOf());
+  if (key.startsWith('meal:')) { l.meals = l.meals || {}; l.meals[key.slice(5)] = e.target.checked; } else l[key] = e.target.checked;
+  save(); const y = scrollY; render(); scrollTo(0, y);
+  if (e.target.checked) { const nb = newBadges(); if (nb.length) toast(`🏅 New badge: ${nb[0][1]}`); else if (dayStatus(S.profile, plan(), keyOf()).complete) toast('✓ Day complete! Great work'); }
+});
 // ---------- streaks, badges, reports ----------
 const woDay = k => { const l = S.logs[k]; return !!l && !!(l.wo || l.wo2 || (l.sessions && l.sessions.length)); };
 function bestStreak() { const ks = Object.keys(S.logs).filter(hasLog).sort(); let best = 0, cur = 0, prev = null; for (const k of ks) { cur = prev && (parseKey(k) - parseKey(prev)) / 864e5 === 1 ? cur + 1 : 1; best = Math.max(best, cur); prev = k; } return best; }

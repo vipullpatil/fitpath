@@ -328,6 +328,34 @@ input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:11px 12px;b
 .bdg{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;background:var(--soft);text-align:center;opacity:.45;filter:grayscale(1)}
 .bdg.on{opacity:1;filter:none;background:color-mix(in srgb,var(--acc) 12%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 40%,transparent)}
 .bdg i{font-style:normal;font-size:26px}.bdg span{font-size:11.5px;font-weight:600;line-height:1.2}
+/* pop-ups scroll on small screens; close button always reachable */
+.modal{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.modal .card{margin:auto 0;max-height:none}
+.modal.wide .card{max-height:none}
+.mhead{position:sticky;top:-24px;z-index:2;background:var(--panel);padding:6px 0 8px;margin-top:-6px}
+.xbtn{white-space:nowrap;flex:none}
+@media(max-width:600px){.zoomgrid .mm-zoom svg{max-height:34dvh;width:auto;margin:auto;display:block}.fig-zoom{max-width:260px}}
+.moregrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.moregrid a{display:flex;align-items:center;min-height:52px;padding:10px 14px;border-radius:14px;border:1px solid var(--line2);color:inherit;text-decoration:none;font-weight:700;background:var(--soft)}
+.moregrid a.on{border-color:var(--acc);color:var(--acc)}
+/* profile button in the top bar */
+.acct .me{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none;padding:4px 10px 4px 4px;border-radius:99px;border:1px solid var(--line2)}
+.acct .me i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-style:normal;font-weight:800;font-family:Archivo,sans-serif}
+.acct .me.on{border-color:var(--acc)}
+/* bottom tab bar on phones */
+.tabbar{display:none}
+@media(max-width:760px){
+  .nav{display:none!important}
+  .acct .me span{display:none}.acct .me{padding:3px;border-radius:50%}
+  body.hastabs .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+    background:var(--ld27);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+  .tabbar a,.tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;justify-content:center;color:var(--mute);text-decoration:none;font:600 11px Archivo,sans-serif;background:none;border:0;padding:0;cursor:pointer}
+  .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .tabbar [aria-current=page]{color:var(--acc)}
+  body.hastabs{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  body.hastabs .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+.ckl .check{align-items:center;width:100%}
 /* photo backgrounds (dark overlay keeps text readable; gradient shows if a photo can't load) */
 .hero2.photo{background:linear-gradient(100deg,rgb(7 9 12/.92) 0%,rgb(7 9 12/.7) 45%,rgb(7 9 12/.45) 100%),radial-gradient(120% 140% at 100% 0%,rgb(255 106 43/.3) 0%,transparent 45%),var(--img) center/cover no-repeat,linear-gradient(135deg,#0b0e12,#141a20 60%,#0e1216)}
 .pban{position:relative;overflow:hidden;border-radius:24px;padding:clamp(22px,3.4vw,40px);margin-bottom:18px;color:#f5f5f2;min-height:190px;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid rgb(255 255 255/.08);
@@ -389,6 +417,7 @@ input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:11px 12px;b
   <button class="themebtn" id="themeBtn" type="button" aria-label="Switch to light mode"><svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
 </div></header>
 <main id="app"><p class="mute">Loading your coach…</p></main>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="card" id="modalBody"></div></div>
 <footer style="max-width:1180px;margin:auto;padding:0 max(4vw,14px) 30px" class="mute"><a href="privacy.html">Privacy</a> · General wellness guidance, not medical advice.</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
