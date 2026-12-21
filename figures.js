@@ -52,7 +52,8 @@
     rdl: 'hinge', dbbench: 'bench', wallpush: 'pushup', inclpush: 'pushup', pushup: 'pushup', archer: 'pushup', bandpress: 'pushup', dips: 'press',
     latpd: 'pulldown', dbrow: 'row', cablerow: 'row', invrow: 'row', pullup: 'pulldown', negpull: 'pulldown', bandrow: 'row',
     ohp: 'press', pike: 'press', hswall: 'press', latraise: 'press', lunge: 'lunge', stepup: 'lunge', hipthrust: 'bridge', bridge: 'bridge',
-    plank: 'plank', sidepl: 'plank', hollow: 'core', lsit: 'plank', deadbug: 'core', birddog: 'core', calf: 'calf', mclimb: 'climb', jacks: 'jack', stepjack: 'jack', march: 'walk'
+    plank: 'plank', sidepl: 'plank', hollow: 'core', lsit: 'plank', deadbug: 'core', birddog: 'core', calf: 'calf', mclimb: 'climb', jacks: 'jack', stepjack: 'jack', march: 'walk',
+    clam: 'bridge', wallsit: 'squat', quadext: 'core', bandpull: 'row', extrot: 'row', nfpress: 'bench'
   };
   // What each exercise holds: db dumbbell, bar barbell plate
   const HOLD = { gobsquat: 'db', rdl: 'db', dbbench: 'db', dbrow: 'db', ohp: 'db', latraise: 'db', bbsquat: 'bar' };

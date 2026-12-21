@@ -249,9 +249,12 @@ function vSetup() {
   } else if (s === 1) {
     const n = d.conditions.length;
     body = `<p>Pick any that apply. Your food choices, exercise intensity and swaps change for each one.</p>
-    <label class="f">Health conditions</label>
+    <label class="f">Health conditions and injuries</label>
     <details class="dd" id="condDD"><summary><span id="condSum">${n ? n + ' selected' : 'None selected'}</span></summary><div class="ddl">
-      ${FP.CONDITIONS.map(c => `<label><input type="checkbox" name="cond" value="${c.id}" ${d.conditions.includes(c.id) ? 'checked' : ''}>${esc(c.name)}</label>`).join('')}
+      <p class="ddh">Health conditions</p>
+      ${FP.CONDITIONS.filter(c => c.group !== 'injury').map(c => `<label><input type="checkbox" name="cond" value="${c.id}" ${d.conditions.includes(c.id) ? 'checked' : ''}>${esc(c.name)}</label>`).join('')}
+      <p class="ddh">Injuries and joint pain (unsafe exercises are swapped out)</p>
+      ${FP.CONDITIONS.filter(c => c.group === 'injury').map(c => `<label><input type="checkbox" name="cond" value="${c.id}" ${d.conditions.includes(c.id) ? 'checked' : ''}>${esc(c.name)}</label>`).join('')}
     </div></details>
     <div class="row" id="condTags" style="margin-top:10px">${d.conditions.map(id => `<span class="tag acc">${esc(FP.CONDITIONS.find(c => c.id === id).name)}</span>`).join('')}</div>
     <label class="f" for="otherHealth">Anything else? Other conditions, injuries or medicines</label>

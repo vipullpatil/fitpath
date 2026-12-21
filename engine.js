@@ -215,15 +215,24 @@
     const eq = new Set(['none', 'chair', ...(p.access || []).flatMap(a => a === 'gym' ? ['gym', 'db', 'bar', 'band'] : a === 'dumbbells' ? ['db'] : a === 'bands' ? ['band'] : a === 'pullbar' ? ['bar'] : [])]);
     const out = [];
     for (let id of ids) {
-      let guard = 0;
+      const orig = id;
+      let guard = 0, swapped = false;
       while (id && guard++ < 4) {
         const e = FP.EX[id];
         if (!e) { id = null; break; }
         const bad = e[3].some(f => B.has(f));
+        if (bad) swapped = true;
         if (!bad && eq.has(e[2])) break;
         id = bad ? FP.SWAP[id] : ({ legpress: 'gobsquat', latpd: 'dbrow', cablerow: 'dbrow', gobsquat: 'bwsquat', dbrow: 'invrow', dbbench: 'pushup', ohp: 'pike', latraise: null, pullup: 'invrow', negpull: 'invrow', bandrow: 'invrow', bandpress: 'pushup', rdl: 'bridge' })[id];
       }
       if (id && FP.EX[id] && !out.includes(id)) out.push(id);
+      if (swapped && pickEx.log) pickEx.log.push([orig, id && FP.EX[id] ? id : null]);
+    }
+    // Top up with joint-friendly moves if injuries removed too many
+    for (const id of ['bwsquat', 'bridge', 'birddog', 'clam', 'wallsit', 'sidepl', 'plank', 'stepup', 'march']) {
+      if (out.length >= 4) break;
+      const e = FP.EX[id];
+      if (e && !out.includes(id) && !e[3].some(f => B.has(f)) && eq.has(e[2])) out.push(id);
     }
     return out;
   }
@@ -249,7 +258,9 @@
       ids = ['sitstand', 'wallpush', 'bridge', 'birddog', 'deadbug', 'calf'];
     }
     const nMax = Math.max(4, Math.min(7, Math.round(((p.minutes || 30) - 10) / 5)));
+    pickEx.log = [];
     ids = pickEx(ids, p, B).slice(0, nMax);
+    const swapLog = pickEx.log; pickEx.log = null;
     const circuit = kind === 'body';
     const rounds = Math.max(2, Math.min(5, Math.round(((p.minutes || 30) - 12) / (ids.length * 1.1))));
     const items = ids.map(id => {
@@ -263,6 +274,8 @@
     if (kind === 'novice') tips.push('Go slowly and use a mirror or phone video to check form. When every set feels easy for two sessions in a row, add 2 reps.');
     if (circuit) tips.push(`Do ${rounds} rounds, resting 60–90 s between rounds.`);
     if (B.has('maxeffort')) tips.push('Keep effort moderate: breathe out as you lift and never hold your breath.');
+    const sw = swapLog.filter(([a, b]) => a !== b);
+    if (sw.length) tips.push('Adjusted for your health: ' + sw.map(([a, b]) => b ? `${FP.EX[a][0]} → ${FP.EX[b][0]}` : `${FP.EX[a][0]} left out`).join('; ') + '. Stop any move that causes sharp pain.');
     return { type: 'strength', title, items, rounds: circuit || kind === 'novice' ? rounds : null, tips,
       warm: '5–8 min: march or brisk walk, arm circles, hip circles, 10 bodyweight squats', cool: '5 min: easy walk and stretches for hips, hamstrings, chest and shoulders' };
   }

@@ -21,6 +21,8 @@
     plank: M(['abs'], ['obliques', 'delts']), sidepl: M(['obliques'], ['abs', 'delts']), hollow: M(['abs'], ['obliques']), lsit: M(['abs'], ['triceps', 'quads']), deadbug: M(['abs'], ['obliques']),
     birddog: M(['lowerback', 'glutes'], ['abs']), calf: M(['calves'], []), mclimb: M(['abs'], ['quads', 'delts']),
     jacks: M(['calves', 'quads'], ['delts']), stepjack: M(['quads'], ['delts', 'calves']), burpee: M(['quads', 'chest'], ['delts', 'abs', 'calves']), march: M(['quads'], ['calves']),
+    clam: M(['glutes'], []), wallsit: M(['quads'], ['glutes']), quadext: M(['glutes'], ['hamstrings', 'lowerback']),
+    bandpull: M(['traps', 'delts'], []), extrot: M(['delts'], []), nfpress: PUSH,
     // cardio modes
     run: M(['quads', 'hamstrings', 'calves'], ['glutes', 'abs']), walk: M(['quads', 'calves'], ['glutes', 'hamstrings']), cycle: M(['quads', 'glutes'], ['calves', 'hamstrings']),
     skip: M(['calves'], ['quads', 'delts', 'forearms'])
