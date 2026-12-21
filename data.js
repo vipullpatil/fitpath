@@ -363,10 +363,47 @@
     bandpull: ['Band pull-apart', 'Hold a light band at chest height, arms straight; pull it apart by squeezing your shoulder blades.', 'band', []],
     extrot: ['Band external rotation', 'Elbow tucked at your side, bent to 90°; rotate your hand outward against a light band, return slowly.', 'band', []],
     nfpress: ['Neutral-grip floor press (light)', 'Lie on the floor, palms facing each other, press light dumbbells up; elbows stop at the floor.', 'db', []],
+    // Pilates
+    hundred: ['The Hundred', 'On your back, legs in tabletop, head and shoulders lifted; pump straight arms by your sides: breathe in for 5 pumps, out for 5.', 'none', ['supine', 'flexion', 'core_strain']],
+    rollup: ['Roll-up', 'Lie long, arms overhead; peel your spine off the mat one bone at a time, reach for your toes, roll back down slowly.', 'none', ['supine', 'flexion']],
+    sglegst: ['Single-leg stretch', 'Head and shoulders lifted; hug one knee in while the other leg reaches long, then switch smoothly.', 'none', ['supine', 'flexion', 'core_strain']],
+    legcircle: ['Leg circles', 'On your back, one leg to the ceiling; draw small circles keeping your hips still, 5 each way, then switch legs.', 'none', ['supine']],
+    swimming: ['Pilates swimming', 'Lie face down; lift opposite arm and leg a few centimetres and flutter them, keeping your neck long.', 'none', []],
+    sidekick: ['Side-lying leg lift', 'Lie on your side in one straight line; lift the top leg to hip height and lower with control.', 'none', []],
+    saw: ['Saw', 'Sit tall, legs wide, arms out; twist and reach your little finger toward the opposite little toe, return tall.', 'none', ['flexion']],
+    teaser: ['Teaser (bent knees)', 'Balance on your sit bones, knees bent; lift your chest and reach your arms forward, hold, then lower slowly.', 'none', ['flexion', 'core_strain']],
+    // Military PT
+    situp: ['Sit-up', 'Knees bent, feet anchored; curl up to sitting, then lower slowly with a relaxed neck.', 'none', ['supine', 'flexion', 'core_strain']],
+    flutter: ['Flutter kicks', 'On your back, hands under your hips, legs low and straight; kick small and fast, lower back pressed down.', 'none', ['supine', 'core_strain', 'flexion']],
+    bearcrawl: ['Bear crawl', 'On hands and toes, knees hovering just off the floor; crawl forward and back with small steps, hips low.', 'none', ['wrist', 'shoulder']],
+    highknee: ['High knees', 'Run on the spot, driving your knees to hip height with quick arms.', 'none', ['impact', 'ankle']],
+    crunch: ['Crunch', 'On your back, knees bent; lift your shoulder blades off the floor, lower slowly.', 'none', ['supine', 'flexion']],
+    // Warm-up and stretching
+    armcircle: ['Arm circles', 'Arms out to the sides; small circles growing bigger, 15 forward then 15 back.', 'none', []],
+    catcow: ['Cat-cow', 'On hands and knees, slowly round your back up, then let it dip as you look forward. Move with your breath.', 'none', ['wrist']],
+    childpose: ['Child’s pose', 'Kneel, sit back toward your heels and reach your arms forward on the floor. Breathe slowly.', 'none', []],
+    hamstr: ['Hamstring stretch', 'Sit with one leg straight, the other foot at your inner thigh; hinge forward from the hips until you feel a stretch.', 'none', []],
+    hipflex: ['Hip flexor stretch', 'Half-kneel, tuck your tailbone and shift forward until the front of the back hip stretches.', 'none', []],
+    quadst: ['Standing quad stretch', 'Hold a wall, pull one heel toward your bottom, knees together.', 'none', ['deepknee']],
+    chestst: ['Doorway chest stretch', 'Forearm on a door frame at shoulder height; step through gently until the chest stretches.', 'none', ['shoulder']],
     bandpress: ['Band chest press', 'Band behind your back, press forward until arms are straight.', 'band', []]
   };
   // safer swaps when a flag is blocked
-  FP.SWAP = { legpress: 'gobsquat', gobsquat: 'bwsquat', lunge: 'stepup', splitsq: 'stepup', ohp: 'latraise', latraise: 'bandpull', pike: 'inclpush', pushup: 'inclpush', archer: 'pushup', dips: 'inclpush', inclpush: 'nfpress', wallpush: 'nfpress', latpd: 'cablerow', pullup: 'invrow', negpull: 'invrow', calf: 'clam', mclimb: 'birddog', lsit: 'plank', sqreach: 'bwsquat', stepjack: 'march', bbsquat: 'gobsquat', rdl: 'bridge', jacks: 'stepjack', burpee: 'sqreach', hswall: 'pike', bridge: 'birddog', deadbug: 'birddog', hollow: 'plank', pistol: 'stepup' };
+  // Workout styles people can pick, with what each one needs
+  FP.STYLES = [
+    ['weights', 'Gym workout', 'Needs: a gym membership (machines, barbells, dumbbells)', 'gym'],
+    ['run', 'Cardio: running', 'Needs: running shoes and a safe road, track or treadmill', 'outdoor'],
+    ['cycle', 'Cardio: cycling', 'Needs: a bicycle, or a gym stationary bike', 'bicycle'],
+    ['swim', 'Cardio: swimming', 'Needs: a swimming pool and basic swimming skills', 'pool'],
+    ['calis', 'Calisthenics', 'Needs: a pull-up bar and dip bars (park bars work) and floor space', 'pullbar'],
+    ['pilates', 'Pilates', 'Needs: a yoga or exercise mat; a light band is optional', 'mat'],
+    ['military', 'Military / bootcamp', 'Needs: open ground or a park and running shoes; a backpack is optional', 'outdoor'],
+    ['body', 'Bodyweight workout', 'Needs: nothing, just 2 × 2 m of floor', ''],
+    ['home', 'Home workout', 'Needs: dumbbells or resistance bands, and a mat', 'dumbbells'],
+    ['novice', 'I don’t know anything — guide me', 'Needs: nothing; we teach you step by step', '']
+  ];
+  FP.STYLE_NAME = Object.fromEntries(FP.STYLES.map(s => [s[0], s[1].replace('Cardio: ', '')]));
+  FP.SWAP = { hundred: 'deadbug', rollup: 'deadbug', sglegst: 'deadbug', teaser: 'deadbug', situp: 'deadbug', flutter: 'deadbug', crunch: 'deadbug', legcircle: 'clam', saw: 'birddog', bearcrawl: 'mclimb', highknee: 'march', catcow: 'childpose', quadst: 'hipflex', chestst: 'armcircle', legpress: 'gobsquat', gobsquat: 'bwsquat', lunge: 'stepup', splitsq: 'stepup', ohp: 'latraise', latraise: 'bandpull', pike: 'inclpush', pushup: 'inclpush', archer: 'pushup', dips: 'inclpush', inclpush: 'nfpress', wallpush: 'nfpress', latpd: 'cablerow', pullup: 'invrow', negpull: 'invrow', calf: 'clam', mclimb: 'birddog', lsit: 'plank', sqreach: 'bwsquat', stepjack: 'march', bbsquat: 'gobsquat', rdl: 'bridge', jacks: 'stepjack', burpee: 'sqreach', hswall: 'pike', bridge: 'birddog', deadbug: 'birddog', hollow: 'plank', pistol: 'stepup' };
 
   FP.GEAR = {
     0: ['Walking, running or cycling outdoors where it is safe', 'Bodyweight workouts at home', 'Filled water bottles or a backpack with books as weights', 'Stairs in your building for step-ups'],

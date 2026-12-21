@@ -21,6 +21,11 @@
     plank: M(['abs'], ['obliques', 'delts']), sidepl: M(['obliques'], ['abs', 'delts']), hollow: M(['abs'], ['obliques']), lsit: M(['abs'], ['triceps', 'quads']), deadbug: M(['abs'], ['obliques']),
     birddog: M(['lowerback', 'glutes'], ['abs']), calf: M(['calves'], []), mclimb: M(['abs'], ['quads', 'delts']),
     jacks: M(['calves', 'quads'], ['delts']), stepjack: M(['quads'], ['delts', 'calves']), burpee: M(['quads', 'chest'], ['delts', 'abs', 'calves']), march: M(['quads'], ['calves']),
+    hundred: M(['abs'], ['obliques', 'delts']), rollup: M(['abs'], ['obliques', 'hamstrings']), sglegst: M(['abs'], ['obliques', 'quads']), legcircle: M(['abs'], ['quads', 'glutes']),
+    swimming: M(['lowerback', 'glutes'], ['delts', 'hamstrings']), sidekick: M(['glutes'], ['obliques']), saw: M(['obliques'], ['hamstrings', 'lowerback']), teaser: M(['abs'], ['obliques', 'quads']),
+    situp: M(['abs'], ['obliques']), flutter: M(['abs'], ['quads']), crunch: M(['abs'], []), bearcrawl: M(['delts', 'abs'], ['quads', 'triceps']), highknee: M(['quads', 'calves'], ['abs']),
+    armcircle: M(['delts'], []), catcow: M(['lowerback'], ['abs']), childpose: M(['lowerback', 'lats'], []), hamstr: M(['hamstrings'], ['lowerback']), hipflex: M(['quads'], ['abs']),
+    quadst: M(['quads'], []), chestst: M(['chest'], ['delts']), swim: M(['lats', 'delts'], ['abs', 'triceps', 'quads']),
     clam: M(['glutes'], []), wallsit: M(['quads'], ['glutes']), quadext: M(['glutes'], ['hamstrings', 'lowerback']),
     bandpull: M(['traps', 'delts'], []), extrot: M(['delts'], []), nfpress: PUSH,
     // cardio modes

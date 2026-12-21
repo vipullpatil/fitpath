@@ -40,6 +40,9 @@
       { h: [62, 26], n: [61, 38], p: [60, 68], k1: [54, 90], f1: [46, 112], k2: [68, 90], f2: [74, 112], e1: [68, 52], a1: [72, 64], e2: [54, 52], a2: [52, 66] }] },
     run: { dur: 0.8, poses: [{ h: [68, 28], n: [65, 40], p: [58, 68], k1: [74, 80], f1: [68, 100], k2: [50, 90], f2: [38, 104], e1: [54, 52], a1: [62, 62], e2: [74, 50], a2: [80, 40] },
       { h: [68, 30], n: [65, 42], p: [58, 70], k1: [50, 90], f1: [38, 104], k2: [74, 80], f2: [68, 100], e1: [74, 50], a1: [80, 40], e2: [54, 52], a2: [62, 62] }] },
+    swim: { dur: 1.6, ground: 0, poses: [
+      { h: [104, 62], n: [92, 64], p: [58, 68], k1: [38, 66], f1: [18, 62], k2: [38, 70], f2: [18, 74], e1: [104, 54], a1: [116, 52], e2: [80, 74], a2: [66, 78] },
+      { h: [104, 62], n: [92, 64], p: [58, 68], k1: [38, 70], f1: [18, 74], k2: [38, 66], f2: [18, 62], e1: [80, 74], a1: [66, 78], e2: [104, 54], a2: [116, 52] }] },
     cycle: { dur: 1.2, bike: true, poses: [0, 1, 2, 3].map(i => {
       const ang = i * Math.PI / 2, cx = 62, cy = 92, r = 9;
       const f1 = [cx + r * Math.cos(ang), cy + r * Math.sin(ang)], f2 = [cx - r * Math.cos(ang), cy - r * Math.sin(ang)];
@@ -52,7 +55,8 @@
     rdl: 'hinge', dbbench: 'bench', wallpush: 'pushup', inclpush: 'pushup', pushup: 'pushup', archer: 'pushup', bandpress: 'pushup', dips: 'press',
     latpd: 'pulldown', dbrow: 'row', cablerow: 'row', invrow: 'row', pullup: 'pulldown', negpull: 'pulldown', bandrow: 'row',
     ohp: 'press', pike: 'press', hswall: 'press', latraise: 'press', lunge: 'lunge', stepup: 'lunge', hipthrust: 'bridge', bridge: 'bridge',
-    plank: 'plank', sidepl: 'plank', hollow: 'core', lsit: 'plank', deadbug: 'core', birddog: 'core', calf: 'calf', mclimb: 'climb', jacks: 'jack', stepjack: 'jack', march: 'walk',
+    plank: 'plank', sidepl: 'plank', hollow: 'core', lsit: 'plank', deadbug: 'core', birddog: 'core', calf: 'calf', mclimb: 'climb', jacks: 'jack', stepjack: 'jack', march: 'walk', hundred: 'core', rollup: 'core', sglegst: 'core', legcircle: 'core', swimming: 'plank', sidekick: 'core', saw: 'core', teaser: 'core',
+    situp: 'core', flutter: 'core', crunch: 'core', bearcrawl: 'climb', highknee: 'run', armcircle: 'jack', catcow: 'core', childpose: 'core', hamstr: 'hinge', hipflex: 'lunge', quadst: 'calf', chestst: 'calf',
     clam: 'bridge', wallsit: 'squat', quadext: 'core', bandpull: 'row', extrot: 'row', nfpress: 'bench'
   };
   // What each exercise holds: db dumbbell, bar barbell plate

@@ -211,8 +211,17 @@
     core: { novice: '2 × 20 s', beginner: '3 × 20–30 s', intermediate: '3 × 30–45 s', advanced: '3 × 45–60 s' }
   })[kind][lvl];
 
+  const eqSet = p => new Set(['none', 'chair', ...(p.access || []).flatMap(a => a === 'gym' ? ['gym', 'db', 'bar', 'band'] : a === 'dumbbells' ? ['db'] : a === 'bands' ? ['band'] : a === 'pullbar' ? ['bar'] : [])]);
+  // Safe alternatives for one exercise: same main muscle, equipment you have, nothing your health rules out
+  FP.alts = (id, p) => {
+    const B = FP.blocked(p), eq = eqSet(p), m = FP.musclesOf && FP.musclesOf(id), main = m && m.p[0];
+    if (!main) return [];
+    return Object.keys(FP.EX).filter(k => k !== id && eq.has(FP.EX[k][2]) && !FP.EX[k][3].some(f => B.has(f)) && (FP.musclesOf(k) || { p: [] }).p.includes(main) && !STRETCH.has(k));
+  };
+  const STRETCH = new Set(['armcircle', 'catcow', 'childpose', 'hamstr', 'hipflex', 'quadst', 'chestst']);
+  FP.pickSafe = (ids, p) => pickEx(ids, p, FP.blocked(p));
   function pickEx(ids, p, B) {
-    const eq = new Set(['none', 'chair', ...(p.access || []).flatMap(a => a === 'gym' ? ['gym', 'db', 'bar', 'band'] : a === 'dumbbells' ? ['db'] : a === 'bands' ? ['band'] : a === 'pullbar' ? ['bar'] : [])]);
+    const eq = eqSet(p);
     const out = [];
     for (let id of ids) {
       const orig = id;
@@ -253,20 +262,35 @@
       title = 'Bodyweight circuit';
       ids = lvl === 'advanced' ? ['bwsquat', 'pushup', 'lunge', 'burpee', 'mclimb', 'plank', 'jacks'] :
         lvl === 'intermediate' ? ['bwsquat', 'pushup', 'lunge', 'bridge', 'mclimb', 'plank', 'jacks'] : ['bwsquat', 'inclpush', 'lunge', 'bridge', 'stepjack', 'plank'];
+    } else if (kind === 'pilates') {
+      title = 'Pilates mat';
+      ids = lvl === 'advanced' || lvl === 'intermediate' ? ['hundred', 'rollup', 'legcircle', 'sglegst', 'saw', 'swimming', 'sidekick', 'teaser']
+        : ['hundred', 'bridge', 'legcircle', 'sglegst', 'swimming', 'sidekick', 'clam'];
+    } else if (kind === 'military') {
+      title = 'Military PT circuit';
+      ids = lvl === 'advanced' ? ['pushup', 'situp', 'burpee', 'flutter', 'bearcrawl', 'bwsquat', 'mclimb', 'plank']
+        : lvl === 'intermediate' ? ['pushup', 'situp', 'jacks', 'flutter', 'bearcrawl', 'bwsquat', 'plank'] : ['inclpush', 'situp', 'stepjack', 'flutter', 'bwsquat', 'lunge', 'plank'];
+    } else if (kind === 'home') {
+      const db = (p.access || []).some(a => a === 'dumbbells' || a === 'gym');
+      title = db ? 'Home strength · dumbbells' : 'Home strength · bands';
+      ids = db ? (variant ? ['lunge', 'dbbench', 'dbrow', 'hipthrust', 'latraise', 'deadbug'] : ['gobsquat', 'dbbench', 'dbrow', 'rdl', 'ohp', 'plank'])
+        : ['bwsquat', 'bandpress', 'bandrow', 'hipthrust', 'bandpull', 'lunge', 'plank'];
     } else {
       title = 'Foundations · learn the basics';
       ids = ['sitstand', 'wallpush', 'bridge', 'birddog', 'deadbug', 'calf'];
     }
-    const nMax = Math.max(4, Math.min(7, Math.round(((p.minutes || 30) - 10) / 5)));
+    const nMax = Math.max(4, Math.min(kind === 'pilates' ? 8 : 7, Math.round(((p.minutes || 30) - 10) / 5)));
     pickEx.log = [];
     ids = pickEx(ids, p, B).slice(0, nMax);
     const swapLog = pickEx.log; pickEx.log = null;
-    const circuit = kind === 'body';
+    const circuit = kind === 'body' || kind === 'military';
     const rounds = Math.max(2, Math.min(5, Math.round(((p.minutes || 30) - 12) / (ids.length * 1.1))));
     const items = ids.map(id => {
       const e = FP.EX[id];
       const isHold = ['plank', 'sidepl', 'hollow', 'lsit', 'hswall'].includes(id);
-      const d = circuit ? '40 s on / 20 s rest' : isHold ? dose(lvl, 'core') : (['lunge', 'splitsq', 'stepup', 'pistol', 'dbrow', 'birddog'].includes(id) ? dose(lvl, 'strength') + ' each side' : dose(lvl, 'strength'));
+      const pil = kind === 'pilates', slow = lvl === 'novice' || lvl === 'beginner' ? '6–8' : '8–10';
+      const d = pil ? (id === 'hundred' ? '100 pumps (about 1 min)' : ['legcircle', 'sglegst', 'saw', 'sidekick'].includes(id) ? slow + ' slow reps each side' : id === 'swimming' ? '30–40 s' : id === 'teaser' ? '3 × 15–20 s' : slow + ' slow reps')
+        : circuit ? '40 s on / 20 s rest' : isHold ? dose(lvl, 'core') : (['lunge', 'splitsq', 'stepup', 'pistol', 'dbrow', 'birddog'].includes(id) ? dose(lvl, 'strength') + ' each side' : dose(lvl, 'strength'));
       return { id, name: e[0], how: e[1], dose: d };
     });
     const tips = [];
@@ -276,7 +300,9 @@
     if (B.has('maxeffort')) tips.push('Keep effort moderate: breathe out as you lift and never hold your breath.');
     const sw = swapLog.filter(([a, b]) => a !== b);
     if (sw.length) tips.push('Adjusted for your health: ' + sw.map(([a, b]) => b ? `${FP.EX[a][0]} → ${FP.EX[b][0]}` : `${FP.EX[a][0]} left out`).join('; ') + '. Stop any move that causes sharp pain.');
-    return { type: 'strength', title, items, rounds: circuit || kind === 'novice' ? rounds : null, tips,
+    if (kind === 'pilates') tips.push(`Do ${Math.max(2, Math.min(3, Math.round((p.minutes || 30) / 15)))} rounds. Move slowly with control, breathe out on the effort, keep your neck relaxed.`);
+    if (kind === 'military') tips.push('Army-style PT: move straight from one exercise to the next and rest only between rounds. On cardio days, time your 1.6 km run and try to beat it.');
+    return { type: 'strength', kind, title, items, rounds: circuit || kind === 'novice' ? rounds : kind === 'pilates' ? Math.max(2, Math.min(3, Math.round((p.minutes || 30) / 15))) : null, tips,
       warm: '5–8 min: march or brisk walk, arm circles, hip circles, 10 bodyweight squats', cool: '5 min: easy walk and stretches for hips, hamstrings, chest and shoulders' };
   }
 
@@ -304,6 +330,14 @@
         advanced: [hard ? ['Interval ride', '15 min easy, 4 × (6 min hard / 4 min easy), 10 min easy.'] : ['Steady ride', `${m} min moderate.`], ['Long ride', '90–120 min steady, fuel every 45 min.']]
       }
     };
+    S.swim = {
+      novice: [['Easy swim', `${Math.min(m, 20)} min easy laps; rest at the wall whenever you need.`], ['Easy swim', `${Math.min(m, 25)} min easy laps.`]],
+      beginner: [['Easy swim', `${m} min easy laps, resting 30 s every 2 lengths.`], ['Steady swim', `${m} min, a little faster every 4th length.`]],
+      intermediate: [['Steady swim', `${Math.max(m, 30)} min continuous, easy pace.`], hard ? ['Interval swim', '200 m easy, 8 × 50 m brisk with 30 s rest, 200 m easy.'] : ['Steady swim', `${m} min moderate.`]],
+      advanced: [hard ? ['Interval swim', '300 m easy, 10 × 100 m strong with 20 s rest, 200 m easy.'] : ['Steady swim', `${m} min steady.`], ['Long swim', `${Math.max(m, 45)} min steady.`]]
+    };
+    if (k === 'swim' && B.has('shoulder')) { k = canBike ? 'cycle' : 'walk'; notes.push('Swapped swimming to protect your shoulder.'); }
+    if (k === 'swim' && !access.includes('pool')) { k = 'walk'; notes.push('No pool listed, so this is a brisk walk. Tick “Swimming pool” in your profile to swim.'); }
     const opt = k === 'walk' ? S.walk : S[k][lvl];
     const [title, desc] = opt[variant % opt.length];
     return { type: 'cardio', mode: k, title, desc, notes, warm: '5 min easy', cool: '5 min easy + calf and hip stretches' };
@@ -342,19 +376,43 @@
       tips: (s.tips || []).concat(['Rest 45–60 s between sets to keep your heart rate up.']) });
   }
 
+  // Quick follow-along workouts (timed), filtered for your health and equipment
+  FP.QUICK = [
+    { id: 'q7', title: '7-minute workout', icon: 'jack', desc: '12 moves × 30 s with 10 s rest. A fast full-body session for busy days.', work: 30, rest: 10, rounds: 1, ids: ['jacks', 'wallsit', 'pushup', 'crunch', 'stepup', 'bwsquat', 'dips', 'plank', 'highknee', 'lunge', 'inclpush', 'sidepl'], met: 8 },
+    { id: 'qwarm', title: 'Warm-up', icon: 'walk', desc: 'Five minutes to get joints moving and your heart up before any workout.', work: 30, rest: 5, rounds: 1, ids: ['march', 'armcircle', 'sqreach', 'bwsquat', 'catcow', 'lunge', 'stepjack', 'birddog'], met: 3.5 },
+    { id: 'qstretch', title: 'Stretch & mobility', icon: 'hinge', desc: 'Cool down after training or ease stiffness on rest days.', work: 45, rest: 10, rounds: 1, ids: ['catcow', 'childpose', 'hamstr', 'hipflex', 'quadst', 'chestst', 'armcircle', 'clam'], met: 2.5 },
+    { id: 'qcore', title: 'Core blast', icon: 'plank', desc: 'Abs and deep core in 8 minutes.', work: 40, rest: 20, rounds: 1, ids: ['plank', 'deadbug', 'birddog', 'sidepl', 'flutter', 'hollow', 'mclimb', 'bridge'], met: 4 },
+    { id: 'qpil', title: 'Pilates mat', icon: 'core', desc: 'Slow, controlled mat work for core, posture and flexibility.', work: 45, rest: 15, rounds: 2, ids: ['hundred', 'rollup', 'legcircle', 'sglegst', 'swimming', 'sidekick', 'saw'], met: 3.5 },
+    { id: 'qmil', title: 'Military PT', icon: 'pushup', desc: 'Army-style circuit: push-ups, sit-ups, flutter kicks, bear crawls.', work: 40, rest: 20, rounds: 3, ids: ['pushup', 'situp', 'jacks', 'flutter', 'bearcrawl', 'bwsquat'], met: 8 },
+    { id: 'qhiit', title: 'Fat-burn HIIT', icon: 'climb', desc: '30 s hard, 30 s easy. Short and sweaty.', work: 30, rest: 30, rounds: 3, ids: ['jacks', 'bwsquat', 'mclimb', 'burpee', 'highknee', 'lunge'], met: 9, needs: 'hiit' }
+  ];
+  FP.quick = p => {
+    const B = FP.blocked(p);
+    return FP.QUICK.filter(q => !(q.needs && B.has(q.needs))).map(q => {
+      const ids = pickEx(q.ids, p, B);
+      return Object.assign({}, q, { items: ids.map(id => ({ id, name: FP.EX[id][0], how: FP.EX[id][1], dose: `${q.work} s on / ${q.rest} s rest` })),
+        mins: Math.round(ids.length * (q.work + q.rest) * q.rounds / 60) });
+    });
+  };
+
   FP.week = (p, weekNo = 1) => {
     let lvl = FP.levelOf(p);
     if (lvl === 'novice' && weekNo >= 4) lvl = 'beginner';
     const B = FP.blocked(p);
     const ab = (p.abilities || []).filter(a => a !== 'novice');
     const novice = (p.abilities || []).includes('novice') || !ab.length;
-    let strengthKinds = ab.filter(a => ['weights', 'calis', 'body'].includes(a));
-    let cardioKinds = ab.filter(a => ['run', 'cycle'].includes(a));
+    let strengthKinds = ab.filter(a => ['weights', 'calis', 'body', 'pilates', 'military', 'home'].includes(a));
+    let cardioKinds = ab.filter(a => ['run', 'cycle', 'swim'].includes(a));
+    if (ab.includes('military') && !cardioKinds.includes('run')) cardioKinds.push('run');
     if (novice) { strengthKinds = [lvl === 'novice' ? 'novice' : 'body']; cardioKinds = ['walk']; }
     const wnotes = [];
     if (strengthKinds.includes('weights') && !(p.access || []).some(a => a === 'gym' || a === 'dumbbells')) {
       wnotes.push('You chose weight training but listed no gym or dumbbells, so strength days use bodyweight until you add equipment in your profile.');
       strengthKinds = strengthKinds.filter(k => k !== 'weights'); if (!strengthKinds.includes('body')) strengthKinds.push('body');
+    }
+    if (strengthKinds.includes('home') && !(p.access || []).some(a => ['dumbbells', 'bands', 'gym'].includes(a))) {
+      wnotes.push('Home workouts use dumbbells or bands. You listed neither, so home days use bodyweight until you add some.');
+      strengthKinds = strengthKinds.filter(k => k !== 'home'); if (!strengthKinds.includes('body')) strengthKinds.push('body');
     }
     if (!strengthKinds.length) strengthKinds = ['body'];
     if (!cardioKinds.length) cardioKinds = ['walk'];
