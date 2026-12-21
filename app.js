@@ -69,8 +69,9 @@ function saveDraft() { if (W) lsSet(draftKey(), { W, wStep }); }
 function clearDraft() { lsDel(draftKey()); }
 function restoreDraft() { const d = lsGet(draftKey()); if (d && d.W && !W) { W = d.W; wStep = d.wStep || 0; } }
 
-let saveT = null, chain = Promise.resolve();
+let saveT = null, chain = Promise.resolve(), dirty = false;
 function save() {
+  S.updated = Date.now(); dirty = true;  // changes made while synced data is still loading must not be lost
   try { localStorage.setItem(storeKey, JSON.stringify(S)); } catch (e) {}
   clearTimeout(idbT); idbT = setTimeout(() => IDB.put(storeKey, S), 400);
   if (!dbRef) return;
@@ -98,8 +99,10 @@ async function cloudUser() {
   render();
   try {
     const remote = await C.load();
-    if (remote && remote.v) S = Object.assign(fresh(), remote);
+    const keepLocal = dirty && remote && (S.updated || 0) > (remote.updated || 0);
+    if (remote && remote.v && !keepLocal) S = Object.assign(fresh(), remote);
     dbRef = { set: snap => C.save(snap) };
+    if (keepLocal) save();
     if (!remote && S.profile) save();
     restoreDraft();
     try { localStorage.setItem(storeKey, JSON.stringify(S)); } catch (e) {}
@@ -136,7 +139,7 @@ async function connect() {
     clearTimeout(timer);
     const val = unwrap(snap);
     dbRef = ref;
-    if (val && val.v) S = Object.assign(fresh(), val);
+    if (val && val.v && !(dirty && (S.updated || 0) > (val.updated || 0))) S = Object.assign(fresh(), val);
     else if (S.profile) save();
     render();
   } catch (e) { console.log('Sync unavailable', e); }
@@ -1877,7 +1880,7 @@ function vMe() {
       <div class="row"><button class="btn" data-act="backup">Download backup</button><label class="btn" style="position:relative;overflow:hidden">Restore from file<input type="file" id="restoreFile" accept="application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" aria-label="Restore a FitPath backup file"></label></div></div>`;
   return `<h1>Profile</h1>
   <div class="row planacts" style="margin-bottom:14px"><button class="btn pri" data-act="edit" data-step="0">Edit my info</button><button class="btn" data-act="redo">↻ Recreate my diet</button></div>
-  <div class="card"><table class="stack"><thead><tr><th>Section</th><th>Details</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="n"><button class="btn sm" data-act="edit" data-step="${r[2]}">Edit</button></td></tr>`).join('')}</tbody></table>
+  <div class="card"><div class="prow-list">${rows.map(r => `<div class="prow"><div class="pr-t"><b>${r[0]}</b><p>${r[1]}</p></div><button class="btn sm" data-act="edit" data-step="${r[2]}" aria-label="Edit ${esc(r[0])}">Edit</button></div>`).join('')}</div>
   <p class="mute">Changing any detail rebuilds your diet and workout plan. Your logs are kept.</p></div>
   <div class="grid" style="margin-top:18px">
     ${localCard || `<div class="card"><h3>Account</h3><p>${cloudOn ? `Signed in as <b>${esc(account && account.name)}</b>. Your data syncs across your devices.` : dbRef ? 'Signed in with your Claude account. Your data syncs across devices.' : 'Saved in this browser on this device.'}</p>

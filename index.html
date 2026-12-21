@@ -356,6 +356,15 @@ input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:11px 12px;b
   body.hastabs .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 .ckl .check{align-items:center;width:100%}
+/* profile rows */
+.prow{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line)}
+.prow:first-child{padding-top:4px}.prow:last-child{border-bottom:0}
+.pr-t{flex:1;min-width:0}.pr-t b{display:block;margin-bottom:2px}.pr-t p{margin:0;color:var(--mute);font-size:14.5px;overflow-wrap:anywhere}
+.prow .btn{flex:none}
+@media(max-width:600px){
+  .planacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .planacts .btn{min-height:44px;padding:8px 10px;font-size:14px;justify-content:center;text-align:center;line-height:1.2;white-space:normal}
+}
 /* photo backgrounds (dark overlay keeps text readable; gradient shows if a photo can't load) */
 .hero2.photo{background:linear-gradient(100deg,rgb(7 9 12/.92) 0%,rgb(7 9 12/.7) 45%,rgb(7 9 12/.45) 100%),radial-gradient(120% 140% at 100% 0%,rgb(255 106 43/.3) 0%,transparent 45%),var(--img) center/cover no-repeat,linear-gradient(135deg,#0b0e12,#141a20 60%,#0e1216)}
 .pban{position:relative;overflow:hidden;border-radius:24px;padding:clamp(22px,3.4vw,40px);margin-bottom:18px;color:#f5f5f2;min-height:190px;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid rgb(255 255 255/.08);
