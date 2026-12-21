@@ -1,6 +1,6 @@
 /* FitPath offline support. Pages open from cache when there is no signal; everything refreshes in the background when online.
    Your data is never cached here: sign-in, sync (Supabase) and AI calls always go to the network. */
-const CACHE = 'fitpath-v1';
+const CACHE = 'fitpath-v2';
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'engine.js', 'figures.js', 'muscles.js', 'cloud.js', 'config.js', 'pwa.js',
   'manifest.webmanifest', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'privacy.html'];
 

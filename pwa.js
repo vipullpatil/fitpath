@@ -26,7 +26,7 @@
 
   const share = '<svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M6 11H5v10h14V11h-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const html = () => {
-    const head = '<div class="getapp"><img src="icons/icon-192.png" alt=""><div><h3 style="margin:0">FitPath app</h3><p class="mute" style="margin:2px 0 0">Free. No App Store, Play Store or subscription. Opens full-screen, works offline and keeps your data in sync.</p></div></div>';
+    const head = '<div class="getapp"><img src="icons/icon-192.png" alt=""><div><h3 style="margin:0">FitPath app</h3><p class="mute" style="margin:2px 0 0">Free. No App Store, Play Store or subscription. Opens full-screen like a normal app and works offline.</p></div></div>';
     let body;
     if (standalone()) body = '<p><b>✓ You are using the FitPath app.</b></p>';
     else if (deferred) body = '<p>Add FitPath to this device with one tap.</p><button class="btn pri" data-act="installNow">Install FitPath</button>';

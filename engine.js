@@ -184,12 +184,12 @@
     return list.sort((a, b) => (b.tags.includes('hp') - a.tags.includes('hp')) || a.cost - b.cost);
   };
 
-  FP.dayMeals = (p, plan, day, swaps = {}) => {
+  FP.dayMeals = (p, plan, day, swaps = {}, seed = 0) => {
     const slots = FP.slotsFor(p);
     const share = SHARE[SLOTS[p.meals] ? p.meals : 4];
     return slots.map((s, i) => {
       const pool = FP.pool(p, s);
-      const off = (swaps[day + s] || 0) + (s === 'm' ? 5 : 0);
+      const off = (swaps[day + s] || 0) + (s === 'm' ? 5 : 0) + seed * (3 + 2 * i);  // seed: "Recreate my diet"
       const item = pool[(day + i + off) % pool.length];
       const goalK = plan.kcal * share[s];
       const mult = Math.min(slots.length <= 2 ? 3 : 2, Math.max(0.5, round(goalK / item.kcal, 0.25)));

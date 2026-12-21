@@ -19,9 +19,60 @@ if (!HOSTED) { try { const r = localStorage.getItem(KEY); if (r) S = Object.assi
 let cloudOn = false, cloudReady = !HOSTED, signMsg = '', dbRef = null, account = null, W = null, wStep = 0, dietDay = dayIdx(), editDate = keyOf(), sampleFn = null, busy = false;
 
 // ---------- storage ----------
+// Every save goes to localStorage and to an IndexedDB copy, so data survives if one of them is cleared.
+const IDB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { try { const r = indexedDB.open('fitpath', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+  const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('kv', mode); const out = fn(t.objectStore('kv')); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }));
+  return {
+    put: (k, v) => tx('readwrite', s => s.put(JSON.stringify(v), k)).catch(() => {}),
+    del: k => tx('readwrite', s => s.delete(k)).catch(() => {}),
+    all: () => open().then(db => new Promise(res => { const out = {}; const c = db.transaction('kv').objectStore('kv').openCursor(); c.onsuccess = () => { const x = c.result; if (x) { out[x.key] = x.value; x.continue(); } else res(out); }; c.onerror = () => res(out); })).catch(() => ({}))
+  };
+})();
+async function idbRestore() { // copy anything localStorage lost back from IndexedDB
+  const all = await IDB.all();
+  for (const [k, v] of Object.entries(all)) { try { if (localStorage.getItem(k) == null) localStorage.setItem(k, v); } catch (e) {} }
+}
+let idbT = null;
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} IDB.put(k, v); };
+const lsGet = k => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch (e) { return null; } };
+const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} IDB.del(k); };
+
+// On-device accounts (website without a cloud database): each person signs in with their name and an optional PIN; it stays signed in.
+const ACC_KEY = 'fitpath.accounts', ACT_KEY = 'fitpath.active';
+let localAcc = null, pickId = null, localMsg = '';
+const LOCAL = () => HOSTED && cloudReady && !cloudOn;
+const accList = () => lsGet(ACC_KEY) || [];
+async function pinHash(pin) {
+  if (!pin) return '';
+  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fitpath:' + pin)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+  catch (e) { let h = 7; for (const ch of 'fitpath:' + pin) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'h' + h; }
+}
+function useLocal(acc) {
+  localAcc = acc; account = { name: acc.name }; storeKey = KEY + ':local:' + acc.id;
+  S = Object.assign(fresh(), lsGet(storeKey) || {});
+  lsSet(ACT_KEY, acc.id);
+  W = null; wStep = 0; restoreDraft();
+}
+function signOutLocal() { localAcc = null; account = null; pickId = null; S = fresh(); W = null; storeKey = KEY; lsDel(ACT_KEY); location.hash = ''; render(); }
+function migrateLegacy() { // data saved before accounts existed becomes the first account
+  if (accList().length) return;
+  const old = lsGet(KEY);
+  if (!old || !old.profile) return;
+  const acc = { id: Date.now().toString(36), name: old.profile.name || 'Me', pin: '' };
+  lsSet(ACC_KEY, [acc]); lsSet(KEY + ':local:' + acc.id, old); lsSet(ACT_KEY, acc.id); lsDel(KEY);
+}
+// Half-filled setup form is kept, so closing the app doesn't lose it
+const draftKey = () => storeKey + ':draft';
+function saveDraft() { if (W) lsSet(draftKey(), { W, wStep }); }
+function clearDraft() { lsDel(draftKey()); }
+function restoreDraft() { const d = lsGet(draftKey()); if (d && d.W && !W) { W = d.W; wStep = d.wStep || 0; } }
+
 let saveT = null, chain = Promise.resolve();
 function save() {
   try { localStorage.setItem(storeKey, JSON.stringify(S)); } catch (e) {}
+  clearTimeout(idbT); idbT = setTimeout(() => IDB.put(storeKey, S), 400);
   if (!dbRef) return;
   clearTimeout(saveT);
   saveT = setTimeout(() => {
@@ -50,6 +101,7 @@ async function cloudUser() {
     if (remote && remote.v) S = Object.assign(fresh(), remote);
     dbRef = { set: snap => C.save(snap) };
     if (!remote && S.profile) save();
+    restoreDraft();
     try { localStorage.setItem(storeKey, JSON.stringify(S)); } catch (e) {}
   } catch (e) { console.warn('Load failed', e); toast('Offline: showing data saved on this device'); }
   render();
@@ -58,7 +110,14 @@ async function connect() {
   if (HOSTED) {
     cloudOn = await CL().init();
     cloudReady = true;
-    if (!cloudOn) { try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(fresh(), JSON.parse(r)); } catch (e) {} render(); return; }
+    if (!cloudOn) {
+      await idbRestore();
+      try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+      migrateLegacy();
+      const id = lsGet(ACT_KEY), acc = accList().find(x => x.id === id);
+      if (acc) useLocal(acc);
+      render(); return;
+    }
     CL().onChange = cloudUser;
     await cloudUser();
     return;
@@ -113,9 +172,10 @@ function nav(view) {
 function render() {
   if (!cloudReady) { $('#app').innerHTML = '<p class="mute">Loading your coach…</p>'; return; }
   if (cloudOn && !CL().user) { nav('signin'); $('#app').innerHTML = vSignIn(); return; }
-  if (!cloudOn && sessionStorage.getItem('fp.out') && S.profile) { renderOut(); return; }
+  if (LOCAL() && !localAcc) { nav('signin'); $('#app').innerHTML = vLocal(); const f = $('#lpinv') || $('#lname'); if (f && innerWidth > 700) f.focus(); return; }
+  if (!LOCAL() && !cloudOn && sessionStorage.getItem('fp.out') && S.profile) { renderOut(); return; }
   let v = (location.hash || '').slice(1);
-  if (!S.profile && v !== 'setup') v = 'welcome';
+  if (!S.profile && v !== 'setup') v = (localAcc || W) ? 'setup' : 'welcome';
   if (S.profile && (!v || v === 'welcome')) v = 'today';
   if (!VIEWS.some(x => x[0] === v) && !['welcome', 'setup'].includes(v)) v = 'today';
   nav(v);
@@ -155,6 +215,80 @@ function vSignIn() {
   <div class="showcase">${[['bench', 'Bench press', 'dbbench'], ['squat', 'Squat', 'gobsquat'], ['run', 'Running', ''], ['skip', 'Skipping', ''], ['pulldown', 'Lat pulldown', 'latpd'], ['lunge', 'Lunge', 'lunge']].map(([f, n, id]) => `<div><span>${FP.figure(f, n, id)}</span><b>${n}</b></div>`).join('')}</div>
   <p class="foot">FitPath gives general wellness guidance, not medical advice. If you have a health condition, take medicines or are pregnant, check with your doctor before changing your diet or exercise.</p>`;
 }
+function vLocal() {
+  const accs = accList(), pick = accs.find(x => x.id === pickId);
+  const initial = n => esc((n || '?').trim().charAt(0).toUpperCase());
+  let panel;
+  if (pick) panel = `<form id="lpin"><h3 style="margin:0 0 6px">Hi ${esc(pick.name)}</h3><label class="f" for="lpinv" style="margin-top:0">Enter your PIN</label>
+      <input type="password" id="lpinv" inputmode="numeric" autocomplete="current-password" maxlength="6" pattern="[0-9]*" style="max-width:200px">
+      <p class="err" id="lerr" role="alert">${esc(localMsg)}</p>
+      <div class="row"><button class="btn pri">Sign in</button><button type="button" class="btn ghost" data-act="lback">Back</button><button type="button" class="btn ghost" data-act="lforgot">Forgot PIN?</button></div></form>`;
+  else if (accs.length && pickId !== 'new') panel = `<h3 style="margin:0 0 10px">Who’s using FitPath?</h3>
+      <div class="accs">${accs.map(x => `<button class="acc" data-act="lpick" data-id="${esc(x.id)}"><i>${initial(x.name)}</i><span>${esc(x.name)}</span>${x.pin ? '<small>PIN</small>' : ''}</button>`).join('')}
+      <button class="acc add" data-act="lnew"><i>+</i><span>New person</span></button></div>`;
+  else panel = `<form id="lnewf"><h3 style="margin:0 0 6px">${accs.length ? 'Add a person' : 'Create your profile'}</h3>
+      <label class="f" for="lname" style="margin-top:0">Your name</label><input type="text" id="lname" autocomplete="given-name" maxlength="40">
+      <label class="f" for="lpinnew">PIN (optional, 4–6 digits)</label><input type="password" id="lpinnew" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" style="max-width:200px">
+      <p class="mute" style="font-size:13px;margin:6px 0 0">Use a PIN if other people use this phone. It keeps profiles apart; it isn’t a bank-grade password.</p>
+      <p class="err" id="lerr" role="alert">${esc(localMsg)}</p>
+      <div class="row"><button class="btn pri">${accs.length ? 'Add and start' : 'Sign up and start'}</button>${accs.length ? '<button type="button" class="btn ghost" data-act="lback">Back</button>' : ''}</div></form>`;
+  return `<section class="hero photohero" style="${bgv('gym')}"><div>
+    <p class="kick">Diet · Workout · Tracking · Coach</p>
+    <h1>A dietitian’s meal plan and a trainer’s workout, built around you</h1>
+    <p>Sign in once and FitPath remembers you. Your profile, plan and logs are saved on this device, and you stay signed in until you sign out.</p>
+    <div class="card" style="margin-top:16px">${panel}</div>
+    ${window.FPInstall && !FPInstall.standalone() ? '<p style="margin-top:14px"><button class="btn" data-act="install">Get the free app for iPhone & Android</button></p>' : ''}
+  </div>${heroPic()}</section>
+  <p class="foot">FitPath gives general wellness guidance, not medical advice. If you have a health condition, take medicines or are pregnant, check with your doctor before changing your diet or exercise.</p>`;
+}
+document.addEventListener('submit', async e => {
+  const id = e.target.id;
+  if (id !== 'lpin' && id !== 'lnewf') return; e.preventDefault();
+  if (id === 'lpin') {
+    const acc = accList().find(x => x.id === pickId); if (!acc) return;
+    if (await pinHash($('#lpinv').value.trim()) !== acc.pin) { $('#lerr').textContent = 'That PIN doesn’t match. Try again.'; $('#lpinv').value = ''; return; }
+    localMsg = ''; pickId = null; useLocal(acc); location.hash = S.profile ? '#today' : '#setup'; render(); return;
+  }
+  const name = $('#lname').value.trim(), pin = $('#lpinnew').value.trim();
+  if (!name) { $('#lerr').textContent = 'Please enter your name.'; return; }
+  if (pin && !/^\d{4,6}$/.test(pin)) { $('#lerr').textContent = 'The PIN must be 4 to 6 digits, or leave it empty.'; return; }
+  const acc = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, pin: await pinHash(pin) };
+  lsSet(ACC_KEY, accList().concat(acc)); localMsg = ''; pickId = null; useLocal(acc); location.hash = '#setup'; render(); window.scrollTo(0, 0);
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'lpick') { const acc = accList().find(x => x.id === b.dataset.id); if (!acc) return; if (acc.pin) { pickId = acc.id; localMsg = ''; render(); } else { useLocal(acc); location.hash = S.profile ? '#today' : '#setup'; render(); } }
+  if (a === 'lnew') { pickId = 'new'; localMsg = ''; render(); }
+  if (a === 'lback') { pickId = null; localMsg = ''; render(); }
+  if (a === 'lforgot') modal(`<h2>Forgot your PIN?</h2><p>PINs can’t be recovered. You can delete this profile and its data from this device and start again.</p><div class="row"><button class="btn danger" data-act="ldelpick">Delete this profile</button><button class="btn" data-act="close">Cancel</button></div>`);
+  if (a === 'ldelpick') { const id = pickId; lsDel(KEY + ':local:' + id); lsDel(KEY + ':local:' + id + ':draft'); lsSet(ACC_KEY, accList().filter(x => x.id !== id)); pickId = null; closeModal(); render(); toast('Profile deleted'); }
+  if (a === 'lswitch') signOutLocal();
+  if (a === 'lsetpin') modal(`<h2>${localAcc && localAcc.pin ? 'Change' : 'Set a'} PIN</h2><form id="lpinchg"><label class="f" for="lpinch">New PIN (4–6 digits, empty to remove)</label><input type="password" id="lpinch" inputmode="numeric" pattern="[0-9]*" maxlength="6" style="max-width:200px"><p class="err" id="lperr"></p><div class="row"><button class="btn pri">Save</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
+  if (a === 'backup') {
+    const blob = new Blob([JSON.stringify(Object.assign({ app: 'FitPath', exported: new Date().toISOString() }, S), null, 1)], { type: 'application/json' });
+    const u = URL.createObjectURL(blob), l = document.createElement('a');
+    l.href = u; l.download = `fitpath-${(S.profile && S.profile.name || 'backup').replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${keyOf()}.json`;
+    document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Backup downloaded');
+  }
+});
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'lpinchg') return; e.preventDefault();
+  const pin = $('#lpinch').value.trim();
+  if (pin && !/^\d{4,6}$/.test(pin)) { $('#lperr').textContent = 'Use 4 to 6 digits.'; return; }
+  localAcc.pin = await pinHash(pin); lsSet(ACC_KEY, accList().map(x => x.id === localAcc.id ? Object.assign(x, { pin: localAcc.pin }) : x));
+  closeModal(); toast(pin ? 'PIN saved' : 'PIN removed'); render();
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'restoreFile' || !e.target.files[0]) return;
+  try {
+    const d = JSON.parse(await e.target.files[0].text());
+    if (!d || !d.profile || !d.logs) throw new Error('bad');
+    delete d.app; delete d.exported;
+    S = Object.assign(fresh(), d); save(); toast('Backup restored'); location.hash = '#today'; render();
+  } catch (x) { toast('That file isn’t a FitPath backup'); }
+  e.target.value = '';
+});
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'signf') return; e.preventDefault();
   const em = $('#semail').value.trim(), er = $('#serr');
@@ -336,8 +470,8 @@ function vSetup() {
     <p class="mute">Step ${s + 1} of ${STEP_T.length}</p><div class="steps">${STEP_T.map((t, i) => `<i class="${i <= s ? 'on' : ''}"></i>`).join('')}</div>
     <h1>${STEP_T[s]}</h1>
     <form id="wiz" class="card" novalidate>${body}<p class="err" id="werr" role="alert"></p>
-    <div class="row between" style="margin-top:16px">${s ? '<button type="button" class="btn ghost" data-act="back">Back</button>' : (S.profile ? '<a class="btn ghost" href="#me" style="text-decoration:none">Cancel</a>' : '<span></span>')}
-    <button class="btn pri" type="submit">${s === LAST ? (S.profile ? 'Update my plan' : 'Create my plan') : 'Next'}</button></div></form>${s === 1 ? reportsHTML('wiz') : ''}</div>`;
+    <div class="row between" style="margin-top:16px">${s ? '<button type="button" class="btn ghost" data-act="back">Back</button>' : (S.profile ? '<a class="btn ghost" href="#me" style="text-decoration:none">Cancel</a>' : localAcc ? '<button type="button" class="btn ghost" data-act="lswitch">Not you? Switch person</button>' : '<span></span>')}
+    <span class="row" style="gap:8px">${S.profile && s < LAST ? '<button type="button" class="btn" data-act="wsave">Save changes</button>' : ''}<button class="btn pri" type="submit">${s === LAST ? (S.profile ? 'Update my plan' : 'Create my plan') : 'Next'}</button></span></div></form>${s === 1 ? reportsHTML('wiz') : ''}</div>`;
 }
 function readStep() {
   const d = W, f = $('#wiz'); if (!f) return;
@@ -397,14 +531,27 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'wiz') return; e.preventDefault();
   readStep(); const er = stepError();
   if (er) { $('#werr').textContent = er; return; }
-  if (wStep < LAST) { wStep++; render(); window.scrollTo(0, 0); return; }
+  if (wStep < LAST) { wStep++; saveDraft(); render(); window.scrollTo(0, 0); return; }
+  finishWizard();
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-act="wsave"]')) return;
+  readStep(); const er = stepError();
+  if (er) { $('#werr').textContent = er; return; }
+  finishWizard();
+});
+let draftT = null;
+document.addEventListener('input', e => { if (!W || !e.target.closest('#wiz')) return; clearTimeout(draftT); draftT = setTimeout(() => { if ($('#wiz')) { readStep(); saveDraft(); } }, 600); });
+document.addEventListener('change', e => { if (W && e.target.closest('#wiz')) setTimeout(() => { if ($('#wiz')) { readStep(); saveDraft(); } }, 0); });
+function finishWizard() {
   if (W.dosha === 'quiz') W.dosha = '';
   const { agree, ...p } = W; p.agree = true;
   const changed = !S.profile || S.profile.weight !== p.weight;
   S.profile = p; if (!S.start) S.start = keyOf();
   if (changed) { logOf(keyOf()).w = p.weight; }
-  W = null; wStep = 0; save(); toast('Your plan is ready'); location.hash = '#today'; render();
-});
+  const upd = !changed && S.start !== keyOf();
+  W = null; wStep = 0; clearDraft(); save(); toast(upd ? 'Saved. Your plan is updated' : 'Your plan is ready'); location.hash = '#today'; render();
+}
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.name === 'units') { readStep(); S.units = t.value; save(); render(); return; }
@@ -444,11 +591,14 @@ document.addEventListener('click', e => {
   if (a === 'back') { readStep(); wStep = Math.max(0, wStep - 1); render(); }
   if (a === 'water') { const l = logOf(editDate); l.water = Math.max(0, (l.water || 0) + +b.dataset.d); save(); render(); }
   if (a === 'day') { dietDay = +b.dataset.d; render(); }
+  if (a === 'redo') modal(`<h2>Recreate your diet?</h2><p>You’ll get a fresh set of meals for every day of the week, built from the same calories, protein and food preferences.</p>${Object.keys(S.custom || {}).length ? '<label class="chip" style="margin:6px 0"><input type="checkbox" id="redoKeep" checked><span>Keep meals I built myself</span></label>' : ''}<div class="row" style="margin-top:12px"><button class="btn pri" data-act="doredo">Recreate</button><button class="btn" data-act="close">Cancel</button></div>`);
+  if (a === 'doredo') { const keep = $('#redoKeep') ? $('#redoKeep').checked : true; S.dietSeed = (S.dietSeed || 0) + 1 + Math.floor(Math.random() * 5); S.swaps = {}; if (!keep) S.custom = {}; save(); closeModal(); render(); toast('Your diet has been recreated'); }
   if (a === 'swap') { const k = dietDay + b.dataset.s; S.swaps[k] = (S.swaps[k] || 0) + 1; save(); render(); }
   if (a === 'edit') { W = null; wStep = +(b.dataset.step || 0); location.hash = '#setup'; render(); }
   if (a === 'units') { S.units = imp() ? 'metric' : 'imperial'; save(); render(); }
   if (a === 'logday') { editDate = b.dataset.k; location.hash = '#track'; }
   if (a === 'dellog') { delete S.logs[b.dataset.k]; save(); render(); toast('Entry deleted'); }
+  if (a === 'signout' && LOCAL()) { signOutLocal(); toast('Signed out'); return; }
   if (a === 'signout') {
     if (cloudOn) { try { localStorage.removeItem(storeKey); } catch (er) {} signMsg = ''; CL().signOut().then(() => { location.hash = ''; }); return; }
     try { sessionStorage.setItem('fp.out', '1'); } catch (er) {} renderOut();
@@ -463,7 +613,8 @@ document.addEventListener('click', e => {
         .catch(() => { b.disabled = false; toast('Could not delete. Please try again.'); });
       return;
     }
-    S = fresh(); save(); closeModal(); W = null; wStep = 0; location.hash = '#welcome'; render();
+    if (LOCAL() && localAcc) { const id = localAcc.id; lsDel(storeKey); clearDraft(); lsSet(ACC_KEY, accList().filter(x => x.id !== id)); closeModal(); signOutLocal(); toast('Profile deleted from this device'); return; }
+    S = fresh(); save(); closeModal(); W = null; wStep = 0; clearDraft(); location.hash = '#welcome'; render();
   }
   if (a === 'ask') ask(b.dataset.q);
   if (a === 'clearchat') { S.chat = []; save(); render(); }
@@ -478,7 +629,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-act="signi
 let BLD = null;
 const fmtQ = q => (q % 1 ? q.toFixed(1) : String(q));
 function plannedMeals(p, c, day) {
-  return FP.dayMeals(p, c, day, S.swaps).map(m => {
+  return FP.dayMeals(p, c, day, S.swaps, S.dietSeed || 0).map(m => {
     const items = (S.custom || {})[day + m.slot];
     if (!items || !items.length) return m;
     const nut = FP.nutrition(items);
@@ -900,6 +1051,7 @@ function vDiet() {
   const nowList = [['b', 'Breakfast'], ['l', 'Lunch'], ['s', 'Snacks'], ['d', 'Dinner']].filter(([k]) => cm[k]);
   const excl = [...(p.avoid || []).map(a => FP.AVOID.find(x => x[0] === a)[1].toLowerCase()), ...(p.allergies || []).map(a => FP.ALLERGIES.find(x => x[0] === a)[1].toLowerCase())];
   return `${banner('thali', `<p class="eyebrow">Nutrition · ${n0(c.kcal)} kcal · ${c.protein} g protein</p><h1>Your diet plan</h1><p class="mute">${esc(FP.CUISINE_NAME[cu])} dishes · ${esc(FP.DIETS.find(x => x[0] === p.diet)[1])} · ${p.meals} meal${p.meals > 1 ? 's' : ''} a day${excl.length ? ' · no ' + esc(excl.join(', ')) : ''}</p>`)}
+  <div class="row planacts"><button class="btn" data-act="redo">↻ Recreate my diet</button><button class="btn" data-act="edit" data-step="2">Edit food preferences</button><button class="btn" data-act="edit" data-step="0">Change goal or calories</button><button class="btn" data-act="edit" data-step="1">Health & injuries</button></div>
   <div class="days" role="group" aria-label="Day">${FP.WEEKDAYS.map((d, i) => `<button class="btn sm" data-act="day" data-d="${i}" aria-pressed="${i === dietDay}">${d}</button>`).join('')}</div>
   <div class="g2" style="margin-top:14px">
     <div class="card"><div class="row between"><h2>${FP.WEEKDAYS[dietDay]}${dietDay === dayIdx() ? ' (today)' : ''}</h2>${c.ed ? '' : `<span class="tag acc">${n0(total)} of ${n0(c.kcal)} kcal</span>`}</div>
@@ -982,6 +1134,7 @@ function vWorkout() {
   return `<section class="hero2 wkhero photo" style="${bgv('gym')}"><div class="h2top"><div><p class="eyebrow">Training week · Week ${weekNo()} · ${lvlName}</p><h1>Your workout week</h1>
     <p class="h2sub">${p.twoADay ? trainDays + ' days × 2 sessions of 45 min (outdoor + indoor)' : trainDays + ' sessions × ' + p.minutes + ' min'}${c.extraMin ? ` + ${c.extraMin} min fat-burn cardio daily` : ''}. Tap a day to see its exercises.</p></div></div>
     <div class="h2rings">${ring(doneDays / Math.max(1, trainDays), 'Week done', doneDays, 'of ' + trainDays + ' days', '#ffb067', 'big')}${ring(1, 'Training time', Math.round(minsWeek / 6) / 10 + 'h', 'per week', '#4c8dff')}${ring(Math.min(1, kcalWeek / 7000), 'Burn', n0(kcalWeek), 'kcal / week', '#ff6a2b')}${ring((7 - trainDays) / 7, 'Recovery', 7 - trainDays, 'rest days', '#20b26b')}</div></section>
+  <div class="row planacts"><button class="btn" data-act="edit" data-step="5">Change workout preferences</button><button class="btn" data-act="edit" data-step="1">Health & injuries</button></div>
   ${wk.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}
   ${wk.novice ? `<div class="note blue">New to working out? Tap any animation to see it large with the muscles it works. Start slow, stop if anything hurts sharply. ${weekNo() >= 4 ? 'You’ve moved up to a beginner bodyweight circuit.' : 'From week 4 the plan steps up automatically.'}</div>` : ''}
   <div class="wkstrip" role="group" aria-label="Days of the week">${wk.days.map((s, i) => { const ds = dk(i) <= keyOf() ? dayStatus(p, c, dk(i)) : null; const ok = ds && ds.items.filter(x => x[2] === 'move').every(x => x[1]);
@@ -1404,13 +1557,19 @@ function vMe() {
   ];
   const appCard = window.FPInstall ? `<div class="card" style="margin-top:18px">${FPInstall.html()}</div>`
     : `<div class="card" style="margin-top:18px"><h3>Get the app</h3><p class="mute">Open <b>vipullpatil.github.io/fitpath</b> on your phone to install FitPath free on iPhone or Android.</p></div>`;
+  const localCard = LOCAL() && localAcc ? `<div class="card"><h3>Signed in on this device</h3><p><b>${esc(localAcc.name)}</b>${localAcc.pin ? ' · PIN on' : ''}. You stay signed in until you sign out. Everything is saved on this phone or computer.</p>
+      <div class="row"><button class="btn" data-act="lswitch">Switch person</button><button class="btn" data-act="lsetpin">${localAcc.pin ? 'Change PIN' : 'Set a PIN'}</button><button class="btn" data-act="signout">Sign out</button></div></div>` : '';
+  const backupCard = `<div class="card"><h3>Backup</h3><p class="mute">Download your profile, plan and logs as a file. Restore it on a new phone or after clearing your browser.</p>
+      <div class="row"><button class="btn" data-act="backup">Download backup</button><label class="btn" style="position:relative;overflow:hidden">Restore from file<input type="file" id="restoreFile" accept="application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" aria-label="Restore a FitPath backup file"></label></div></div>`;
   return `<h1>Profile</h1>
+  <div class="row planacts" style="margin-bottom:14px"><button class="btn pri" data-act="edit" data-step="0">Edit my info</button><button class="btn" data-act="redo">↻ Recreate my diet</button></div>
   <div class="card"><table class="stack"><thead><tr><th>Section</th><th>Details</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="n"><button class="btn sm" data-act="edit" data-step="${r[2]}">Edit</button></td></tr>`).join('')}</tbody></table>
   <p class="mute">Changing any detail rebuilds your diet and workout plan. Your logs are kept.</p></div>
   <div class="grid" style="margin-top:18px">
-    <div class="card"><h3>Account</h3><p>${cloudOn ? `Signed in as <b>${esc(account && account.name)}</b>. Your data syncs across your devices.` : dbRef ? 'Signed in with your Claude account. Your data syncs across devices.' : 'Saved in this browser on this device.'}</p>
-      <div class="row"><button class="btn" data-act="units">Use ${imp() ? 'kg / cm' : 'lb / ft'}</button><button class="btn" data-act="signout">Sign out</button></div></div>
-    <div class="card"><h3>${cloudOn ? 'Delete account' : 'Start over'}</h3><p class="mute">${cloudOn ? 'Permanently delete your account, profile, reports and logs.' : 'Delete your profile and all logs.'}</p><button class="btn" data-act="reset">Delete my data</button></div>
+    ${localCard || `<div class="card"><h3>Account</h3><p>${cloudOn ? `Signed in as <b>${esc(account && account.name)}</b>. Your data syncs across your devices.` : dbRef ? 'Signed in with your Claude account. Your data syncs across devices.' : 'Saved in this browser on this device.'}</p>
+      <div class="row"><button class="btn" data-act="units">Use ${imp() ? 'kg / cm' : 'lb / ft'}</button><button class="btn" data-act="signout">Sign out</button></div></div>`}
+    ${backupCard}
+    <div class="card"><h3>${cloudOn ? 'Delete account' : 'Start over'}</h3><p class="mute">${cloudOn ? 'Permanently delete your account, profile, reports and logs.' : 'Delete your profile and all logs.'}</p><div class="row"><button class="btn" data-act="reset">Delete my data</button>${localCard ? `<button class="btn" data-act="units">Use ${imp() ? 'kg / cm' : 'lb / ft'}</button>` : ''}</div></div>
   </div>${appCard}`;
 }
 
